@@ -172,7 +172,7 @@ export function Rota() {
         <>
           {/* Mapa de borda a borda, grudado sob o cabeçalho; as paradas sobem
               sobre ele como uma gaveta. */}
-          <div className="sticky top-16 z-10 -mx-4">
+          <div className="sticky top-(--barra-topo) z-10 -mx-4">
             <MapaQuixada
               pedidos={paradas}
               rota={{ origem, ordem: rota.ordem }}

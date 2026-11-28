@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 export type VarianteBotao = "primario" | "secundario" | "terciario";
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 font-semibold transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tech-blue";
+  "inline-flex items-center justify-center gap-2 font-semibold transition-[transform,background-color,color] duration-200 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tech-blue";
 
 const VARIANTES: Record<VarianteBotao, string> = {
   primario:

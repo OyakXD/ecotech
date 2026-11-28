@@ -11,6 +11,16 @@ import { SideNav } from "./side-nav";
 const FOCO =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tech-blue";
 
+// Largura do conteúdo ao lado da navegação lateral (a partir de lg). Abaixo de
+// lg os perfis móveis ficam numa coluna de celular. Cada parte da reestruturação
+// amplia a largura do seu perfil aqui.
+const LARGURA: Record<Perfil, string> = {
+  cidadao: "mx-auto max-w-md lg:max-w-2xl",
+  comerciante: "mx-auto max-w-md lg:max-w-2xl",
+  catador: "mx-auto max-w-md lg:max-w-2xl",
+  prefeitura: "",
+};
+
 export function AppShell({
   perfil,
   children,
@@ -18,9 +28,7 @@ export function AppShell({
   perfil: Perfil;
   children: ReactNode;
 }) {
-  const painel = perfil === "prefeitura";
-  // Perfis móveis ficam numa coluna de celular centralizada no desktop.
-  const coluna = painel ? "" : "mx-auto max-w-md";
+  const coluna = LARGURA[perfil];
   return (
     <div className="flex min-h-dvh flex-1 flex-col lg:flex-row">
       <a
@@ -29,7 +37,7 @@ export function AppShell({
       >
         Pular para o conteúdo
       </a>
-      {painel && <SideNav perfil={perfil} />}
+      <SideNav perfil={perfil} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-border-soft bg-white/95 backdrop-blur">
           <div
@@ -38,9 +46,7 @@ export function AppShell({
             <Link
               href="/"
               aria-label="EcoTech: página inicial"
-              className={`flex min-h-11 min-w-0 items-center rounded-md ${FOCO} ${
-                painel ? "lg:invisible" : ""
-              }`}
+              className={`flex min-h-11 min-w-0 items-center rounded-md lg:invisible ${FOCO}`}
             >
               <Logo variante="horizontal" altura={32} eager />
             </Link>
@@ -53,9 +59,7 @@ export function AppShell({
         <main
           id={`conteudo-${perfil}`}
           tabIndex={-1}
-          className={`w-full flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 focus:outline-none ${
-            painel ? "lg:pb-10" : ""
-          } ${coluna}`}
+          className={`w-full flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 focus:outline-none lg:pb-10 ${coluna}`}
         >
           <ViewTransition>{children}</ViewTransition>
         </main>

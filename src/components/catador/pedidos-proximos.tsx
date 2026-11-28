@@ -127,7 +127,7 @@ export function PedidosProximos() {
         <>
           {/* Mapa de borda a borda, grudado sob o cabeçalho; a lista sobe sobre
               ele como uma gaveta. */}
-          <div className="sticky top-16 z-10 -mx-4">
+          <div className="sticky top-(--barra-topo) z-10 -mx-4">
             <MapaQuixada
               pedidos={disponiveis}
               selecionados={validos}
@@ -226,10 +226,10 @@ export function PedidosProximos() {
         </>
       )}
 
-      {/* Barra fixa acima da navegação inferior (65px + área segura). A região
+      {/* Barra fixa acima da navegação inferior (--nav-inferior + área segura; no desktop não há nav inferior). A região
           viva fica sempre montada: leitores de tela só anunciam texto que
           entra depois de montada. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.0625rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--nav-inferior)+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md lg:bottom-4 lg:left-(--largura-rail)">
         <div role="status">
           {aviso && (
             <p className="pointer-events-auto mx-3 mb-2 flex items-start gap-2 rounded-lg border border-warning bg-white p-3 text-sm font-semibold text-graphite shadow-raised">
