@@ -72,3 +72,16 @@ export function itemAtivo(pathname: string, href: string, raiz: string): boolean
   if (href === raiz) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
+
+export type TipoTransicao = "nav-avancar" | "nav-voltar";
+
+// Sentido da troca de tela pela posição na navegação do perfil: ir para um item
+// depois do ativo avança; para um antes, volta. Sem item ativo (rota fora da
+// navegação) ou no mesmo item, avança.
+export function tipoDeTransicao(pathname: string, href: string, perfil: Perfil): TipoTransicao {
+  const { raiz } = PERFIS[perfil];
+  const itens = NAV[perfil];
+  const ativo = itens.findIndex((i) => itemAtivo(pathname, i.href, raiz));
+  const destino = itens.findIndex((i) => i.href === href);
+  return ativo >= 0 && destino < ativo ? "nav-voltar" : "nav-avancar";
+}
