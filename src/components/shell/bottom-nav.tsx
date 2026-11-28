@@ -45,7 +45,10 @@ export function BottomNav({ perfil }: { perfil: Perfil }) {
                       : "font-medium text-text-muted hover:bg-mint-wash"
                   }`}
                 >
+                  {/* `whileTap` faria o `motion` tornar este span focável (tabindex 0),
+                      duplicando a parada de Tab do link; -1 evita isso. */}
                   <m.span
+                    tabIndex={-1}
                     whileTap={{ scale: 0.92 }}
                     transition={MOLAS.toque}
                     className="flex min-h-16 flex-col items-center justify-center gap-1 px-0.5"
