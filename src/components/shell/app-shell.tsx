@@ -2,11 +2,10 @@ import { ViewTransition } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
-import { AvisoExemplo } from "@/components/ui/aviso-exemplo";
+import { EtiquetaExemplo } from "@/components/ui/etiqueta-exemplo";
 import type { Perfil } from "@/lib/nav";
 import { BottomNav } from "./bottom-nav";
 import { PerfilMenu } from "./perfil-menu";
-import { ReiniciarDados } from "./reiniciar-dados";
 import { SideNav } from "./side-nav";
 
 const FOCO =
@@ -34,7 +33,7 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-border-soft bg-white/95 backdrop-blur">
           <div
-            className={`relative flex h-16 items-center justify-between gap-2 px-4 ${coluna}`}
+            className={`relative flex h-(--barra-topo) items-center justify-between gap-2 px-4 ${coluna}`}
           >
             <Link
               href="/"
@@ -45,13 +44,12 @@ export function AppShell({
             >
               <Logo variante="horizontal" altura={32} eager />
             </Link>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
+              <EtiquetaExemplo />
               <PerfilMenu perfil={perfil} />
-              <ReiniciarDados comTextoNoDesktop={painel} />
             </div>
           </div>
         </header>
-        <AvisoExemplo />
         <main
           id={`conteudo-${perfil}`}
           tabIndex={-1}

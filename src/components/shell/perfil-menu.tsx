@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { PERFIS, PERFIS_ORDEM, type Perfil } from "@/lib/nav";
+import { ReiniciarDados } from "./reiniciar-dados";
 
 const FOCO =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tech-blue";
@@ -12,6 +13,7 @@ const FOCO =
 export function PerfilMenu({ perfil }: { perfil: Perfil }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
+  const [aberto, setAberto] = useState(false);
 
   // <details> continua aberto numa navegação do cliente: fecha ao mudar a rota.
   useEffect(() => {
@@ -45,7 +47,7 @@ export function PerfilMenu({ perfil }: { perfil: Perfil }) {
   }, []);
 
   return (
-    <details ref={ref} className="group">
+    <details ref={ref} className="group" onToggle={(e) => setAberto(e.currentTarget.open)}>
       <summary
         className={`flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md border-[1.5px] border-border-soft bg-white px-3 text-sm font-semibold text-graphite hover:bg-mint-wash [&::-webkit-details-marker]:hidden ${FOCO}`}
       >
@@ -87,6 +89,18 @@ export function PerfilMenu({ perfil }: { perfil: Perfil }) {
             );
           })}
         </ul>
+        <div className="mt-2 border-t border-border-soft pt-2">
+          <p className="px-3 py-2 text-xs text-text-muted">Protótipo com dados de exemplo</p>
+          {/* A chave remonta a confirmação a cada abertura do menu. */}
+          <ReiniciarDados
+            key={String(aberto)}
+            aoReiniciar={() => {
+              if (!ref.current) return;
+              ref.current.open = false;
+              ref.current.querySelector("summary")?.focus();
+            }}
+          />
+        </div>
       </div>
     </details>
   );

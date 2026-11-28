@@ -41,6 +41,12 @@
 :root {
   --background: var(--color-mint-surface);
   --foreground: var(--color-graphite);
+
+  /* Medidas da casca (barra do topo, navegação inferior, navegação lateral):
+     telas que se ancoram nelas (catador) usam estas variáveis. */
+  --barra-topo: 3.5rem;
+  --nav-inferior: 4.0625rem;
+  --largura-rail: 15rem;
 }
 
 body {
