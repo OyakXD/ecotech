@@ -8,7 +8,7 @@ Regras transversais, valem para **todo** componente interativo:
 - Alvo de toque ≥ 44×44px. Foco visível: `focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tech-blue`.
 - Elemento semântico certo (`button` para ação, `a`/`Link` para navegação). Nunca `div` clicável.
 - Estado nunca só por cor: ícone ou texto junto.
-- Movimento ≤ 250ms, respeitando `motion-reduce:`.
+- Movimento com função (ver `DESIGN.md` > Motion): resposta de toque ~150 a 250ms, picos até ~2s, sempre com alternativa para `motion-reduce:`.
 - Todos os textos em pt-BR.
 
 ## Botão
@@ -105,7 +105,7 @@ SVG inline próprio, grade 24×24, traço 1,75, pontas arredondadas, `currentCol
 - **`EmptyState`** (`ui/empty-state.tsx`): ícone, título, frase e ação opcional.
 - **`Campo`** (`ui/campo.tsx`): rótulo visível, `type` texto ou data, multilinha, erro com ícone ligado por `aria-describedby`. Recebe um `id` que deve vir de `useId()`.
 - **`Logo`** (`brand/logo.tsx`): `variante`, `fundo`, `altura` e `eager` (carrega já, sem esperar a rolagem; só no logo acima da dobra). Usa `next/image` com `loading="eager"`, não `priority` (obsoleta no Next 16).
-- **`AvisoExemplo`** (`ui/aviso-exemplo.tsx`): faixa "Protótipo com dados de exemplo" no topo de toda tela.
+- **`EtiquetaExemplo`** (`ui/etiqueta-exemplo.tsx`): chip "Exemplo" na barra do app (só o ícone abaixo de 380px; o texto "protótipo com dados de exemplo" segue para leitores de tela e no menu de perfil). **`AvisoExemplo`** (`ui/aviso-exemplo.tsx`): faixa "Protótipo com dados de exemplo", hoje só na tela de entrada (`/`), que não tem a casca.
 
 ## Stepper (`ui/stepper.tsx`)
 
@@ -113,14 +113,15 @@ Controle de quantidade: `role="group"` rotulado, botão Diminuir, valor com unid
 
 ## Cabeçalho do app e seletor de perfil (`shell/`)
 
-- **`AppShell`**: cabeçalho fixo (logo que leva a `/`, `PerfilMenu`, `ReiniciarDados`), `AvisoExemplo`, `<main id="conteudo-<perfil>" tabIndex={-1}>` com skip link, e a navegação do perfil. O `id` por perfil existe porque, com `cacheComponents`, mais de um layout pode estar montado ao mesmo tempo.
-- **`PerfilMenu`**: `<details>`/`<summary>` com o perfil atual e a lista "Trocar de perfil" (links para a raiz de cada perfil, `aria-current="page"` no atual). Fecha com Esc (devolvendo o foco ao `summary`), clique ou foco fora, escolha de um item e mudança de rota. O perfil ativo vem da URL.
-- **`ReiniciarDados`**: botão que abre uma confirmação ("Apagar o que você fez no protótipo e voltar aos dados de exemplo?") com Cancelar e Reiniciar; Esc, clique fora e foco fora fecham (assim o menu de perfil e a confirmação nunca ficam abertos juntos). O foco entra em Cancelar ao abrir.
+- **`AppShell`**: **barra única** de 56px (`--barra-topo`) com o logo que leva a `/`, `EtiquetaExemplo` e `PerfilMenu`; `<main id="conteudo-<perfil>" tabIndex={-1}>` com skip link; navegação inferior (celular) e `SideNav` (a partir de `lg`). O conteúdo fica numa coluna (`LARGURA` por perfil) e a troca de tela passa por `TransicaoDeTela`. O `id` por perfil existe porque, com `cacheComponents`, mais de um layout pode estar montado ao mesmo tempo.
+- **`PerfilMenu`**: `<details>`/`<summary>` com o perfil atual e a lista "Trocar de perfil" (links para a raiz de cada perfil, `aria-current="page"` no atual), mais o rodapé "Protótipo com dados de exemplo" com `ReiniciarDados`. Fecha com Esc (devolvendo o foco ao `summary`), clique ou foco fora, escolha de um item e mudança de rota. O perfil ativo vem da URL.
+- **`ReiniciarDados`**: vive dentro do painel do `PerfilMenu`; o botão abre uma confirmação no próprio painel ("Apagar o que você fez no protótipo e voltar aos dados de exemplo?") com Cancelar e Reiniciar. O foco entra em Cancelar ao abrir e volta ao botão ao cancelar; ao reiniciar, o menu fecha e o foco vai ao `summary`.
+- **`TransicaoDeTela`** (`shell/transicao-de-tela.tsx`): `ViewTransition` com a rota como chave; o sentido vem do `transitionTypes` dos links da navegação (`tipoDeTransicao` em `src/lib/nav.ts`).
 
-## Navegação inferior (`shell/bottom-nav.tsx`) e barra lateral (`shell/side-nav.tsx`)
+## Navegação inferior (`shell/bottom-nav.tsx`) e lateral (`shell/side-nav.tsx`)
 
-- **Inferior**: `<nav aria-label="Principal">` fixa na base, coluna `max-w-md`, um item por rota do perfil (`NAV` em `src/lib/nav.ts`: 2 a 4 itens). Cada item tem ícone + rótulo completo (`text-xs leading-tight`, sem truncar; "Recompensas" cabe em 360px com 4 itens), altura mínima de 64px, `aria-current="page"` e faixa superior de 3px no ativo (não só cor). A raiz do perfil só fica ativa na rota exata (`itemAtivo`). Respeita a área segura do aparelho.
-- **Lateral**: só a Prefeitura, a partir de `lg` (nela, a inferior some a partir de `lg`). `<nav aria-label="Painel">`, 240px, ativo com `bg-primary-strong text-white` (receita "Barra lateral do painel").
+- **Inferior** (abaixo de `lg`): `<nav aria-label="Principal">` fixa na base (`--nav-inferior`, 65px), coluna `max-w-md`, um item por rota do perfil (`NAV` em `src/lib/nav.ts`: 2 a 4 itens). Cada item tem ícone + rótulo completo (`text-xs leading-tight`, sem truncar; "Recompensas" cabe em 360px com 4 itens), altura mínima de 64px, `aria-current="page"`. O fundo `mint-wash` com a faixa superior de 3px é **um indicador único** que viaja entre os itens (`m.span`, `MOLAS.entrada`, posição derivada da rota, `initial={false}`); o item reage à pressão (`MOLAS.toque`). A raiz do perfil só fica ativa na rota exata (`itemAtivo`). Respeita a área segura do aparelho.
+- **Lateral** (a partir de `lg`, nos quatro perfis; a inferior some): `<nav aria-label="Principal">`, largura `--largura-rail` (240px), logo no topo, ativo com `bg-primary-strong text-white` (receita "Barra lateral do painel").
 
 ## Mapa (`mapa/mapa-quixada.tsx`)
 
@@ -150,7 +151,7 @@ Mapa baixo no cartão de cada coleta do cidadão: o pino do endereço e, com cat
 - **Gaveta** (`catador/pedidos-proximos.tsx`, `rota.tsx`): mapa de borda a borda grudado sob o cabeçalho (`altura="cheia"`) e a lista sobe sobre ele com canto arredondado e sombra; paradas da rota como linha do tempo com a próxima em destaque.
 - **Faixa de indicadores** (`prefeitura/painel.tsx`): uma moldura com divisórias de 1 px, número grande com `Contador` e o que ele mede; sem cartões nem ícones em círculo. **Pedidos por bairro**: ranking com barras que crescem, sempre com o número e a divisão em texto.
 - **`Monolitos`**: ver `DESIGN.md` (motivo de marca). Esmaecimento lateral com `.silhueta-suave` quando recortada num quadro.
-- Tudo respeita `prefers-reduced-motion`: a animação termina na hora e o estado final aparece.
+- Tudo respeita `prefers-reduced-motion`: a animação termina na hora e o estado final aparece (`MotionConfig reducedMotion="user"` para o que usa `motion`, bloco global em CSS para o resto).
 
 ## Parada de rota (`catador/rota.tsx`)
 

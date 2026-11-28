@@ -10,7 +10,7 @@ web
 
 ## Stack
 
-Já existente no repositório (confirmado pelo código): Next.js 16.4.6 (App Router, `cacheComponents` e `partialPrefetching` ligados), React 19.3, TypeScript, Tailwind CSS 4.3.3 via `@tailwindcss/turbopack`. Backend, banco, autenticação e provedor de mapa: **[ABERTO]**.
+Já existente no repositório (confirmado pelo código): Next.js 16.4.6 (App Router, `cacheComponents` e `partialPrefetching` ligados), React 19.3, TypeScript, Tailwind CSS 4.3.3 via `@tailwindcss/turbopack`, `motion` 14.14.0 (animação, carregamento sob demanda). Backend, banco, autenticação e provedor de mapa: **[ABERTO]**.
 
 ## Users
 

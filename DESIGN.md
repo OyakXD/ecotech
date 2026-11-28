@@ -172,7 +172,7 @@ Criadas para o produto funcionar. Equipe pode substituir; ver `docs/process/deci
 
 ## Layout
 
-Mobile-first: a maior parte dos cidadãos usará o celular. Base de 4px; escala de espaço 4, 8, 16, 24, 40, 64. Conteúdo de marketing em container de até 1200px com gutter de 16px (mobile) a 32px (desktop); o app usa o shell: barra superior fixa com logo horizontal à esquerda, navegação (Início, Mapa, Recompensas) e avatar à direita; no painel admin, barra lateral com logo, itens (Dashboard, Mapa, Usuários, Recompensas, Relatórios) e área de conteúdo em `mint-surface`.
+Mobile-first: a maior parte dos cidadãos usará o celular. Base de 4px; escala de espaço 4, 8, 16, 24, 40, 64. Conteúdo de marketing em container de até 1200px com gutter de 16px (mobile) a 32px (desktop); o app usa o shell: **barra única** no topo (56px) com o logo à esquerda, a etiqueta "Exemplo" e o seletor de perfil à direita (o reinício dos dados de exemplo mora dentro do menu de perfil). A navegação do perfil é inferior no celular, com um indicador que viaja entre os itens, e **lateral (rail de 240px) a partir de `lg` nos quatro perfis**; o conteúdo ocupa a área ao lado do rail (perfis móveis em coluna de até `max-w-2xl` até cada tela ganhar a sua composição; a Prefeitura usa o painel largo). As medidas da casca são variáveis em `globals.css` (`--barra-topo`, `--nav-inferior`, `--largura-rail`); telas que se ancoram nelas (mapa do catador) usam as variáveis, nunca o valor escrito.
 
 Ritmo vertical generoso entre seções (64px+ no desktop); densidade média nos cartões; densidade maior só em tabelas do painel. Breakpoints padrão do Tailwind (`sm 640`, `md 768`, `lg 1024`, `xl 1280`). Alvos de toque ≥ 44×44px. Nada de rolagem horizontal na página.
 
@@ -237,7 +237,16 @@ Detalhamento completo, estados e acessibilidade: `docs/design/components.md`. Re
 
 ## Motion
 
-Movimento com função: cada animação mostra uma causa e um efeito (o pedido que vira pino, o pino que vira caminho, o caminho que vira pontos). Respostas de toque em 150 a 250ms; o momento principal de uma tela (pontos que chegam, rota que se desenha, ticket do cupom) em 400 a 800ms, com teto de 1,2s (a rota do mapa vai até 1,8s). Curva `cubic-bezier(0.2, 0.7, 0.2, 1)` (`--ease-eco`), sem bounce e sem laço decorativo; a única animação contínua é o pulso do catador no mapa. Listas entram em sequência (subida de 12px e opacidade, 60ms entre itens, no máximo 6), números de pontos contam até o novo valor, barras crescem na entrada, linhas de progresso se preenchem. Nada bloqueia o clique. Com `prefers-reduced-motion: reduce` toda animação termina na hora e o **estado final** aparece, mantendo o feedback (mudança de cor, ícone, texto); a rota do mapa aparece inteira e o catador salta de ponto.
+Movimento com função: cada animação mostra uma causa e um efeito (o pedido que vira pino, o pino que vira caminho, o caminho que vira pontos, a aba que vira a tela seguinte). Biblioteca: `motion` (com `LazyMotion` e `m.*`, recursos carregados sob demanda em `components/motion/`); o que já funciona em CSS (`Revelar`, barras que crescem, pulso do catador, `ViewTransition`) fica em CSS. As molas ficam em `MOLAS` (`src/lib/movimento.ts`), com limites travados em testes.
+
+- **Resposta de toque:** ~150 a 250ms, mola curta e sem sobra visível (`MOLAS.toque`).
+- **Entradas e trocas de estado:** 300 a 700ms, mola amortecida (`MOLAS.entrada`).
+- **Momento de pico** (pontos que chegam, pedido confirmado, rota que se desenha, resgate): coreografia de até ~2s no total, com início imediato, e **nada bloqueia clique** (`MOLAS.pico`; a rota do mapa vai até 1,8s).
+- **Bounce:** permitido, leve e controlado (sobra de no máximo ~8% do deslocamento); nunca em texto corrido nem em elementos que a pessoa precisa ler enquanto se movem.
+- **Laços contínuos:** proibidos. A única exceção é o pulso do catador no mapa; qualquer outra volta ao responsável do projeto.
+- **Curva** `cubic-bezier(0.2, 0.7, 0.2, 1)` (`--ease-eco`) nas animações em CSS. Listas entram em sequência (subida de 12px e opacidade, 60ms entre itens, no máximo 6), números de pontos contam até o novo valor, barras crescem na entrada, linhas de progresso se preenchem.
+- **Troca de tela:** o conteúdo desliza 24px (300ms) no sentido da navegação (avançar para a esquerda, voltar para a direita, pela posição do item na navegação); sem sentido definido (botão voltar do navegador, troca de perfil) esmaece. Barra e navegação não participam.
+- **Movimento reduzido** (`prefers-reduced-motion: reduce`): toda animação termina na hora e o **estado final** aparece, mantendo o feedback (mudança de cor, ícone, texto); o indicador da navegação salta, a troca de tela é instantânea, a rota do mapa aparece inteira e o catador salta de ponto. `MotionConfig reducedMotion="user"` cuida do que usa `motion`.
 
 ## Implementation (Tailwind 4)
 

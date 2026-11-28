@@ -186,7 +186,7 @@ git commit -m "feat(shell): indicador de navegação que viaja, rail nos quatro 
 
 - [ ] **Step 1: Mapear tipos no `ViewTransition`.** O `<ViewTransition>` existente passa a usar `enter` e `exit` como mapas por tipo: `nav-avancar` → classes de entrada pela direita e saída pela esquerda; `nav-voltar` → o inverso; `default: "auto"` (navegações sem tipo, como o botão voltar do navegador ou a troca de perfil, mantêm o comportamento atual de esmaecer). A barra de topo e as navegações ficam **fora** do `ViewTransition`.
 - [ ] **Step 2: CSS das classes** em `globals.css`: deslocamento horizontal de 24px com opacidade, 300 ms, curva `--ease-eco`, via `::view-transition-old(.classe)` / `::view-transition-new(.classe)` e keyframes. Acrescentar, no mesmo arquivo, o bloco `@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }` (o bloco global existente não alcança esses pseudo-elementos).
-- [ ] **Step 3: Se o direcional não funcionar** com `cacheComponents` depois de uma tentativa razoável, manter o `<ViewTransition>` anterior (esmaecer), deixar o `transitionTypes` inofensivo e anotar o motivo para a Tarefa 7 (linha C-20 de `decisions.md`).
+- [ ] **Step 3: Se o direcional não funcionar** com `cacheComponents` depois de uma tentativa razoável, manter o `<ViewTransition>` anterior (esmaecer), deixar o `transitionTypes` inofensivo e anotar o motivo para a Tarefa 7 (linha C-21 de `decisions.md`).
 - [ ] **Step 4: Verificar:** `npm run lint`, `npx tsc --noEmit`, `npm run build`.
 - [ ] **Step 5: Verificação manual** (Chromium): ir de Início para Eventos em `/cidadao` desliza para a esquerda; de Eventos para Início desliza para a direita; botão voltar do navegador esmaece; com "reduzir movimento" nada anima e a tela troca na hora; durante a transição um clique no item seguinte da nav funciona (nada bloqueia).
 - [ ] **Step 6: Commit**
@@ -201,20 +201,20 @@ git commit -m "feat(shell): transição direcional entre telas pela posição na
 ### Task 7: Documentos
 
 **Files:**
-- Modify: `DESIGN.md` (seção Motion; seção Layout, parágrafo do shell), `docs/design/components.md` (linhas ~11 e ~153, sobre movimento; seção da navegação), `docs/design/screens.md` (casca e navegação), `docs/process/decisions.md` (nova linha C-20), `PRODUCT.md` (Stack)
+- Modify: `DESIGN.md` (seção Motion; seção Layout, parágrafo do shell), `docs/design/components.md` (linhas ~11 e ~153, sobre movimento; seção da navegação), `docs/design/screens.md` (casca e navegação), `docs/process/decisions.md` (nova linha C-21), `PRODUCT.md` (Stack)
 
 **Interfaces:**
 - Consumes: as regras de movimento do spec (seção "Regras de movimento novas") e os números da Tarefa 1.
 
 - [ ] **Step 1: `DESIGN.md` > Motion.** Reescrever com as regras do spec, verbatim nos valores: resposta de toque ~150 a 250 ms com mola curta e sem sobra visível; entradas e trocas 300 a 700 ms com mola amortecida; momento de pico até ~2 s no total, início imediato, nada bloqueia clique; bounce leve (sobra de no máximo ~8%), nunca em texto corrido; laços contínuos proibidos (exceção: pulso do catador); movimento reduzido mostra o estado final com feedback por cor, ícone ou texto; cada movimento mostra uma causa e um efeito. Citar `MOLAS` em `src/lib/movimento.ts` como fonte dos valores. Em Layout: barra única de 56px, rail nos quatro perfis a partir de `lg`, navegação inferior com indicador.
 - [ ] **Step 2: `components.md` e `screens.md`.** Trocar "Movimento ≤ 250ms" pela regra nova; descrever barra única, etiqueta "Exemplo", menu de perfil com reinício, navegação inferior com indicador, rail e as variáveis `--barra-topo`, `--nav-inferior`, `--largura-rail`.
-- [ ] **Step 3: `decisions.md`.** Nova linha **C-20** no formato da C-19: reestruturação da interface em sete partes; dependência `motion` 14.14.0 com carregamento mínimo; regras de movimento afrouxadas pelo responsável em 2026-11-28 (opção B); peso medido antes e depois (números da Tarefa 1, dizendo que é o total gzip de `.next/static/chunks`); resultado da convivência `ViewTransition` + `motion`; referência ao spec e a este plano.
+- [ ] **Step 3: `decisions.md`.** Nova linha **C-21** no formato da C-19: reestruturação da interface em sete partes; dependência `motion` 14.14.0 com carregamento mínimo; regras de movimento afrouxadas pelo responsável em 2026-11-28 (opção B); peso medido antes e depois (números da Tarefa 1, dizendo que é o total gzip de `.next/static/chunks`); resultado da convivência `ViewTransition` + `motion`; referência ao spec e a este plano.
 - [ ] **Step 4: `PRODUCT.md` > Stack.** Acrescentar `motion` 14.14.0 à lista do que existe no repositório.
 - [ ] **Step 5: Commit**
 
 ```bash
 git add DESIGN.md PRODUCT.md docs
-git commit -m "docs: regras de movimento, casca nova e decisão C-20"
+git commit -m "docs: regras de movimento, casca nova e decisão C-21"
 ```
 
 ---
@@ -227,7 +227,7 @@ git commit -m "docs: regras de movimento, casca nova e decisão C-20"
 - [ ] **Step 2: Rodada única de capturas** (celular 390px e 360px, desktop 1440px) dos quatro perfis, via script Playwright fora do repositório (`/home/silas/Documentos/pedeaki/node_modules/playwright`; o script usado na análise ficou no scratchpad da sessão, em `.../scratchpad/shot.mjs`, e serve de modelo). Conferir contra a análise do spec: uma barra no topo, "Exemplo" visível, nav inferior com indicador, rail no desktop, sem coluna de celular vazia ao redor no desktop, sem rolagem horizontal.
 - [ ] **Step 3: Corrigir tudo o que a rodada mostrar num só lote**; no máximo uma segunda rodada para confirmar. Depois parar de polir.
 - [ ] **Step 4: Navegação por teclado e movimento reduzido** nos quatro perfis (Review Focus 2 e 4 já verificados nas tarefas; aqui só confirmar que nada regrediu).
-- [ ] **Step 5: Registrar o peso final** em `decisions.md` (C-20) se mudou desde a Tarefa 1; commit de qualquer ajuste.
+- [ ] **Step 5: Registrar o peso final** em `decisions.md` (C-21) se mudou desde a Tarefa 1; commit de qualquer ajuste.
 
 ```bash
 git add -A

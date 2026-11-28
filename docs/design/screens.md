@@ -90,9 +90,9 @@ Faixa grafite/verde escuro com logo horizontal `on-dark`, assinatura "Pequenas a
 
 ## 10. MVP de coleta [IMPLEMENTADO]
 
-Protótipo navegável com quatro perfis, sem login. Todo dado é de exemplo (`src/data/seed.ts`), a cidade é Quixadá (CE) e o estado fica no navegador. Toda tela mostra a faixa "Protótipo com dados de exemplo" e o botão de reiniciar dados fica no cabeçalho. Fonte dos fluxos: `docs/superpowers/specs/2026-11-24-mvp-coleta-design.md`.
+Protótipo navegável com quatro perfis, sem login. Todo dado é de exemplo (`src/data/seed.ts`), a cidade é Quixadá (CE) e o estado fica no navegador. Toda tela do app mostra a etiqueta "Exemplo" na barra do topo (a entrada `/` mantém a faixa) e o reinício dos dados fica dentro do menu de perfil. Fonte dos fluxos: `docs/superpowers/specs/2026-11-24-mvp-coleta-design.md`.
 
-Estrutura comum (`AppShell`): cabeçalho fixo com logo, `PerfilMenu` e reiniciar; faixa de exemplo; `<main id="conteudo-<perfil>">` com link "Pular para o conteúdo"; navegação inferior nos perfis de celular. Cidadão, comerciante e catador ficam numa coluna de celular (`max-w-md`) centralizada no desktop; a Prefeitura usa o painel largo com barra lateral a partir de `lg`. O perfil ativo vem da **URL**, não de `localStorage` (C-13).
+Estrutura comum (`AppShell`): barra única de 56px com logo, etiqueta "Exemplo" e `PerfilMenu` (com o reinício dentro); `<main id="conteudo-<perfil>">` com link "Pular para o conteúdo"; navegação inferior (com indicador que viaja) no celular e navegação lateral a partir de `lg` nos quatro perfis; troca de tela com deslize no sentido da navegação. Cidadão, comerciante e catador ficam numa coluna de celular (`max-w-md`) e, a partir de `lg`, numa coluna de até `max-w-2xl` ao lado do rail, até cada tela ganhar sua composição; a Prefeitura usa o painel largo. O perfil ativo vem da **URL**, não de `localStorage` (C-13).
 
 ### Entrada `/`
 
@@ -129,7 +129,7 @@ Navegação inferior: Pedidos · Rota. Catador de exemplo: João Batista (associ
 
 ### Prefeitura (`/prefeitura`)
 
-Painel largo; navegação em barra lateral (`lg`) ou inferior (menor). Itens: Painel · Mapa · Rodízio · Benefícios · Eventos.
+Painel largo; navegação lateral (`lg`) ou inferior (menor), como nos outros perfis. Itens: Painel · Mapa · Rodízio · Benefícios · Eventos.
 
 | Rota | O que mostra | Estados |
 |---|---|---|
