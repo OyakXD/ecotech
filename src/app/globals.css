@@ -365,3 +365,59 @@ h3 {
   background: var(--background);
   border: 1px solid var(--color-border-soft);
 }
+
+/* Troca de tela com sentido (ver shell/transicao-de-tela.tsx): o conteúdo velho
+   esmaece e desliza para um lado e o novo entra do outro, 24px, 300 ms. A barra
+   e a navegação não participam (ficam fora da fronteira da transição). */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.nav-avancar) {
+  --deslocamento: -24px;
+  animation:
+    150ms var(--ease-eco) both nav-esmaece reverse,
+    300ms var(--ease-eco) both nav-desliza reverse;
+}
+::view-transition-new(.nav-avancar) {
+  --deslocamento: 24px;
+  animation:
+    210ms var(--ease-eco) 90ms both nav-esmaece,
+    300ms var(--ease-eco) both nav-desliza;
+}
+::view-transition-old(.nav-voltar) {
+  --deslocamento: 24px;
+  animation:
+    150ms var(--ease-eco) both nav-esmaece reverse,
+    300ms var(--ease-eco) both nav-desliza reverse;
+}
+::view-transition-new(.nav-voltar) {
+  --deslocamento: -24px;
+  animation:
+    210ms var(--ease-eco) 90ms both nav-esmaece,
+    300ms var(--ease-eco) both nav-desliza;
+}
+@keyframes nav-esmaece {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes nav-desliza {
+  from {
+    translate: var(--deslocamento);
+  }
+  to {
+    translate: 0;
+  }
+}
+/* Movimento reduzido: a tela troca na hora (os pseudo-elementos da transição
+   não são alcançados pelo bloco global de reduced-motion). */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

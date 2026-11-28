@@ -1,4 +1,3 @@
-import { ViewTransition } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
@@ -7,6 +6,7 @@ import type { Perfil } from "@/lib/nav";
 import { BottomNav } from "./bottom-nav";
 import { PerfilMenu } from "./perfil-menu";
 import { SideNav } from "./side-nav";
+import { TransicaoDeTela } from "./transicao-de-tela";
 
 const FOCO =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tech-blue";
@@ -61,7 +61,7 @@ export function AppShell({
           tabIndex={-1}
           className={`w-full flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 focus:outline-none lg:pb-10 ${coluna}`}
         >
-          <ViewTransition>{children}</ViewTransition>
+          <TransicaoDeTela>{children}</TransicaoDeTela>
         </main>
       </div>
       <BottomNav perfil={perfil} />
