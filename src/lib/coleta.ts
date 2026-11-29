@@ -1,13 +1,16 @@
-import type {
-  Acao,
-  Destaque,
-  Estado,
-  ItemPedido,
-  Lancamento,
-  Material,
-  Meta,
-  Pedido,
-} from "./types";
+import { normalizarPreferencias, preferenciasDoCatador, vagasRestantes } from "./catador.ts";
+import {
+  MOTIVOS_FALHA,
+  type Acao,
+  type Catador,
+  type Destaque,
+  type Estado,
+  type ItemPedido,
+  type Lancamento,
+  type Material,
+  type Meta,
+  type Pedido,
+} from "./types.ts";
 
 export const MULTIPLICADOR_MAX = 1.5;
 
@@ -25,6 +28,30 @@ export function pontosDoPedido(
     total += item.quantidade * material.pontosBase * fator;
   }
   return Math.round(total);
+}
+
+// Tira a parada da lista de prioridade do catador (se ela estiver lá).
+function tirarDaPrioridade(c: Catador, pedidoId: string): Catador {
+  return c.prioridade?.includes(pedidoId)
+    ? { ...c, prioridade: c.prioridade.filter((id) => id !== pedidoId) }
+    : c;
+}
+
+// Quantidades coletadas válidas: cada material do pedido no máximo uma vez, entre 0 e o
+// pedido, e ao menos uma acima de zero. Devolve só as acima de zero; null se inválido.
+function validarColetados(pedidos: ItemPedido[], coletados: ItemPedido[]): ItemPedido[] | null {
+  const vistos = new Set<string>();
+  const saida: ItemPedido[] = [];
+  for (const c of coletados) {
+    const pedido = pedidos.find((i) => i.materialId === c.materialId);
+    if (!pedido || vistos.has(c.materialId)) return null;
+    vistos.add(c.materialId);
+    if (!Number.isFinite(c.quantidade) || c.quantidade < 0 || c.quantidade > pedido.quantidade) {
+      return null;
+    }
+    if (c.quantidade > 0) saida.push({ materialId: c.materialId, quantidade: c.quantidade });
+  }
+  return saida.length > 0 ? saida : null;
 }
 
 // Reducer puro: devolve o mesmo objeto quando a ação não muda nada.
@@ -47,13 +74,25 @@ export function reduzir(estado: Estado, acao: Acao): Estado {
     }
 
     case "aceitar": {
-      let mudou = false;
-      const pedidos = estado.pedidos.map((p) => {
-        if (p.status !== "aguardando" || !acao.ids.includes(p.id)) return p;
-        mudou = true;
-        return { ...p, status: "aceito" as const, catadorId: acao.catadorId };
-      });
-      return mudou ? { ...estado, pedidos } : estado;
+      // O catador precisa existir e estar disponível, e as vagas (limite de
+      // paradas) valem para o pedido todo: tudo ou nada.
+      const catador = estado.catadores.find((c) => c.id === acao.catadorId);
+      if (!catador || !preferenciasDoCatador(catador, estado.materiais).disponivel) return estado;
+      const alvos = estado.pedidos.filter(
+        (p) => p.status === "aguardando" && acao.ids.includes(p.id),
+      );
+      if (alvos.length === 0 || alvos.length > vagasRestantes(estado.pedidos, catador)) {
+        return estado;
+      }
+      const escolhidos = new Set(alvos.map((p) => p.id));
+      return {
+        ...estado,
+        pedidos: estado.pedidos.map((p) =>
+          escolhidos.has(p.id)
+            ? { ...p, status: "aceito" as const, catadorId: acao.catadorId }
+            : p,
+        ),
+      };
     }
 
     case "coletar": {
@@ -66,8 +105,15 @@ export function reduzir(estado: Estado, acao: Acao): Estado {
       ) {
         return estado;
       }
+      // Quantidades de fato coletadas: nunca acima do pedido e ao menos uma.
+      let coletados: ItemPedido[] | undefined;
+      if (acao.itensColetados !== undefined) {
+        const validos = validarColetados(pedido.itens, acao.itensColetados);
+        if (!validos) return estado;
+        coletados = validos;
+      }
       const pontos = pontosDoPedido(
-        pedido.itens,
+        coletados ?? pedido.itens,
         estado.materiais,
         estado.destaque,
       );
@@ -102,12 +148,14 @@ export function reduzir(estado: Estado, acao: Acao): Estado {
       return {
         ...estado,
         pedidos: estado.pedidos.map((p) =>
-          p.id === pedido.id ? { ...p, status: "coletado", pontos } : p,
+          p.id === pedido.id
+            ? { ...p, status: "coletado", pontos, ...(coletados ? { itensColetados: coletados } : {}) }
+            : p,
         ),
         solicitantes,
         catadores: estado.catadores.map((c) =>
           c.id === acao.catadorId
-            ? { ...c, coletas: c.coletas + 1, posicao: pedido.ponto }
+            ? tirarDaPrioridade({ ...c, coletas: c.coletas + 1, posicao: pedido.ponto }, pedido.id)
             : c,
         ),
         extrato: [...estado.extrato, ...novosLancamentos],
@@ -224,6 +272,93 @@ export function reduzir(estado: Estado, acao: Acao): Estado {
         ...estado,
         resgates: estado.resgates.map((r) =>
           r.id === acao.id ? { ...r, status: "concedido" } : r,
+        ),
+      };
+    }
+
+    case "devolver": {
+      const pedido = estado.pedidos.find((p) => p.id === acao.id);
+      if (
+        !pedido ||
+        pedido.status !== "aceito" ||
+        pedido.catadorId !== acao.catadorId ||
+        !(MOTIVOS_FALHA as readonly string[]).includes(acao.motivo)
+      ) {
+        return estado;
+      }
+      const volta: Pedido = {
+        ...pedido,
+        status: "aguardando",
+        ocorrencias: [
+          ...(pedido.ocorrencias ?? []),
+          { motivo: acao.motivo, catadorId: acao.catadorId, em: acao.em },
+        ],
+      };
+      delete volta.catadorId;
+      return {
+        ...estado,
+        pedidos: estado.pedidos.map((p) => (p.id === pedido.id ? volta : p)),
+        catadores: estado.catadores.map((c) => tirarDaPrioridade(c, pedido.id)),
+      };
+    }
+
+    case "priorizar": {
+      const pedido = estado.pedidos.find((p) => p.id === acao.id);
+      const catador = estado.catadores.find((c) => c.id === acao.catadorId);
+      if (!pedido || !catador || pedido.status !== "aceito" || pedido.catadorId !== catador.id) {
+        return estado;
+      }
+      const atual = catador.prioridade ?? [];
+      if (atual[0] === acao.id) return estado;
+      const prioridade = [acao.id, ...atual.filter((id) => id !== acao.id)];
+      return {
+        ...estado,
+        catadores: estado.catadores.map((c) => (c.id === catador.id ? { ...c, prioridade } : c)),
+      };
+    }
+
+    case "ajustar-preferencias": {
+      const catador = estado.catadores.find((c) => c.id === acao.catadorId);
+      if (!catador) return estado;
+      const preferencias = normalizarPreferencias(acao.preferencias, estado.materiais);
+      if (JSON.stringify(preferencias) === JSON.stringify(catador.preferencias)) return estado;
+      return {
+        ...estado,
+        catadores: estado.catadores.map((c) => (c.id === catador.id ? { ...c, preferencias } : c)),
+      };
+    }
+
+    case "cancelar-em-rota": {
+      const pedido = estado.pedidos.find((p) => p.id === acao.id);
+      if (!pedido || pedido.status !== "aceito" || !pedido.catadorId) return estado;
+      const catadorId = pedido.catadorId;
+      return {
+        ...estado,
+        pedidos: estado.pedidos.map((p) =>
+          p.id === pedido.id
+            ? {
+                ...p,
+                status: "cancelado" as const,
+                ocorrencias: [
+                  ...(p.ocorrencias ?? []),
+                  { motivo: "cancelado-pelo-solicitante" as const, catadorId, em: acao.em, vista: false },
+                ],
+              }
+            : p,
+        ),
+        catadores: estado.catadores.map((c) => tirarDaPrioridade(c, pedido.id)),
+      };
+    }
+
+    case "dispensar-ocorrencias": {
+      const pedido = estado.pedidos.find((p) => p.id === acao.id);
+      if (!pedido?.ocorrencias?.some((o) => o.vista !== true)) return estado;
+      return {
+        ...estado,
+        pedidos: estado.pedidos.map((p) =>
+          p.id === pedido.id
+            ? { ...p, ocorrencias: p.ocorrencias?.map((o) => ({ ...o, vista: true })) }
+            : p,
         ),
       };
     }

@@ -23,6 +23,27 @@ export type ItemPedido = { materialId: MaterialId; quantidade: number };
 
 export type StatusPedido = "aguardando" | "aceito" | "coletado" | "cancelado";
 
+export const JANELAS = ["Manhã", "Tarde", "Noite"] as const;
+export type Janela = (typeof JANELAS)[number];
+
+// Por que um pedido voltou para a fila (ou saiu da rota sem ser coletado).
+export const MOTIVOS_FALHA = [
+  "ninguem-atendeu",
+  "material-diferente",
+  "endereco-nao-encontrado",
+  "nao-posso-ir",
+] as const;
+export type MotivoFalha = (typeof MOTIVOS_FALHA)[number];
+export type MotivoOcorrencia = MotivoFalha | "cancelado-pelo-solicitante";
+
+export type Ocorrencia = {
+  motivo: MotivoOcorrencia;
+  catadorId: string;
+  em: string;
+  // O catador já viu o aviso (só vale para cancelamento em rota).
+  vista?: boolean;
+};
+
 export type Pedido = {
   id: string;
   solicitanteId: string;
@@ -34,6 +55,9 @@ export type Pedido = {
   status: StatusPedido;
   catadorId?: string;
   pontos?: number;
+  // O que de fato foi coletado (quando difere do pedido: nunca acima dele).
+  itensColetados?: ItemPedido[];
+  ocorrencias?: Ocorrencia[];
   criadoEm: string;
 };
 
@@ -67,6 +91,19 @@ export type Catador = {
   // Onde o catador está agora: a origem até a primeira coleta, depois o ponto
   // da última parada coletada.
   posicao: Ponto;
+  // Ajustes do próprio catador; ausente = padrão (ver lib/catador.ts).
+  preferencias?: PreferenciasCatador;
+  // Paradas que ele puxou para a frente, na ordem pedida.
+  prioridade?: string[];
+};
+
+export type PreferenciasCatador = {
+  disponivel: boolean;
+  materiais: MaterialId[];
+  // null = sem limite.
+  raioM: number | null;
+  janelas: Janela[];
+  maxParadas: number;
 };
 
 // Quem pode resgatar: bate com Solicitante.tipo.
@@ -155,7 +192,15 @@ export type Acao =
   | { type: "solicitar"; pedido: Pedido }
   | { type: "aceitar"; ids: string[]; catadorId: string }
   // O lançamento de bônus de meta usa o id `${lancamentoId}-${meta.id}`.
-  | { type: "coletar"; id: string; catadorId: string; lancamentoId: string; em: string }
+  | {
+      type: "coletar";
+      id: string;
+      catadorId: string;
+      lancamentoId: string;
+      em: string;
+      // Quantidades de fato coletadas; ausente = o pedido inteiro.
+      itensColetados?: ItemPedido[];
+    }
   | { type: "cancelar"; id: string }
   | {
       type: "resgatar";
@@ -169,7 +214,15 @@ export type Acao =
   | { type: "criar-beneficio"; beneficio: Beneficio }
   | { type: "alternar-beneficio"; id: string }
   | { type: "criar-evento"; evento: Evento }
-  | { type: "conceder-resgate"; id: string };
+  | { type: "conceder-resgate"; id: string }
+  // Volta para a fila: o pedido fica "aguardando", sem catador, com a ocorrência.
+  | { type: "devolver"; id: string; catadorId: string; motivo: MotivoFalha; em: string }
+  // "Fazer esta agora": a parada vai para a frente da rota do catador.
+  | { type: "priorizar"; id: string; catadorId: string }
+  | { type: "ajustar-preferencias"; catadorId: string; preferencias: PreferenciasCatador }
+  // O solicitante desistiu com a parada já aceita (usado pelo modo de teste).
+  | { type: "cancelar-em-rota"; id: string; em: string }
+  | { type: "dispensar-ocorrencias"; id: string };
 
 // Trechos de rota pelas ruas, pré-calculados (scripts/geo/build-rotas.mjs).
 // `pontos` liga o id de cada ponto de exemplo às suas coordenadas; `trechos` é

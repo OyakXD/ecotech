@@ -6,6 +6,7 @@ import {
   pontosDoPedido,
   reduzir,
 } from "./coleta.ts";
+import { PREFERENCIAS_PADRAO } from "./catador.ts";
 import type { Acao, Estado, Pedido } from "./types.ts";
 
 function pedido(over: Partial<Pedido> = {}): Pedido {
@@ -416,6 +417,7 @@ test("reduzir não muta o estado (Estado congelado, uma ação de cada tipo)", (
   e.pedidos = [
     pedido({ id: "a" }),
     pedido({ id: "b", status: "aceito", catadorId: "c1" }),
+    pedido({ id: "d", ocorrencias: [{ motivo: "nao-posso-ir", catadorId: "c1", em: "2026-01-01T09:00:00" }] }),
   ];
   e.resgates = [
     { id: "r0", solicitanteId: "s1", beneficioId: "b1", codigo: "ECO-0000", em: "2026-01-01T08:00:00", status: "solicitado" },
@@ -432,6 +434,11 @@ test("reduzir não muta o estado (Estado congelado, uma ação de cada tipo)", (
     { type: "alternar-beneficio", id: "b1" },
     { type: "criar-evento", evento: { id: "e1", titulo: "Feira", data: "2026-02-01", local: "Praça", descricao: "Exemplo" } },
     { type: "conceder-resgate", id: "r0" },
+    { type: "devolver", id: "b", catadorId: "c1", motivo: "ninguem-atendeu", em: "2026-01-01T16:00:00" },
+    { type: "priorizar", id: "b", catadorId: "c1" },
+    { type: "ajustar-preferencias", catadorId: "c1", preferencias: { ...PREFERENCIAS_PADRAO, maxParadas: 3 } },
+    { type: "cancelar-em-rota", id: "b", em: "2026-01-01T16:00:00" },
+    { type: "dispensar-ocorrencias", id: "d" },
   ];
   for (const acao of acoes) {
     const novo = reduzir(e, acao);
@@ -464,4 +471,196 @@ test("parseEstado exige posição do catador com latitude e longitude numéricas
   assert.equal(parseEstado(com((c) => { c.posicao = { lng: "x", lat: -4.9 }; })), null);
   assert.equal(parseEstado(com((c) => { c.posicao = { x: 1, y: 2 }; })), null);
   assert.equal(parseEstado(com((c) => { c.origem = { x: 1, y: 2 }; })), null);
+});
+
+// ---- Autonomia e robustez do catador ----
+
+const comCatador = (e: Estado, preferencias: Partial<typeof PREFERENCIAS_PADRAO>): Estado => ({
+  ...e,
+  catadores: [
+    { ...e.catadores[0], preferencias: { ...PREFERENCIAS_PADRAO, ...preferencias } },
+    ...e.catadores.slice(1),
+  ],
+});
+
+test("aceitar respeita o limite de paradas do catador (tudo ou nada)", () => {
+  const e = comCatador(
+    {
+      ...base(),
+      pedidos: [
+        pedido({ id: "ja", status: "aceito", catadorId: "c1" }),
+        pedido({ id: "a" }),
+        pedido({ id: "b" }),
+      ],
+    },
+    { maxParadas: 2 },
+  );
+  assert.equal(reduzir(e, { type: "aceitar", ids: ["a", "b"], catadorId: "c1" }), e);
+  const novo = reduzir(e, { type: "aceitar", ids: ["a"], catadorId: "c1" });
+  assert.equal(novo.pedidos.filter((p) => p.catadorId === "c1").length, 2);
+});
+
+test("pedido coletado ou devolvido libera a vaga do limite", () => {
+  const e = comCatador(
+    { ...base(), pedidos: [pedido({ id: "ja", status: "aceito", catadorId: "c1" }), pedido({ id: "a" })] },
+    { maxParadas: 1 },
+  );
+  assert.equal(reduzir(e, { type: "aceitar", ids: ["a"], catadorId: "c1" }), e);
+  const livre = reduzir(e, { type: "devolver", id: "ja", catadorId: "c1", motivo: "nao-posso-ir", em: "x" });
+  const novo = reduzir(livre, { type: "aceitar", ids: ["a"], catadorId: "c1" });
+  assert.equal(novo.pedidos.find((p) => p.id === "a")?.catadorId, "c1");
+});
+
+test("aceitar exige catador existente e disponível", () => {
+  const e = comPedido(pedido());
+  assert.equal(reduzir(e, { type: "aceitar", ids: ["p1"], catadorId: "fantasma" }), e);
+  const fora = comCatador(e, { disponivel: false });
+  assert.equal(reduzir(fora, { type: "aceitar", ids: ["p1"], catadorId: "c1" }), fora);
+});
+
+test("dois catadores disputando o mesmo pedido: só o primeiro leva", () => {
+  const e = comPedido(pedido());
+  e.catadores = [...e.catadores, { ...e.catadores[0], id: "c2", nome: "Outro" }];
+  const primeiro = reduzir(e, { type: "aceitar", ids: ["p1"], catadorId: "c1" });
+  assert.equal(primeiro.pedidos[0].catadorId, "c1");
+  assert.equal(reduzir(primeiro, { type: "aceitar", ids: ["p1"], catadorId: "c2" }), primeiro);
+});
+
+test("devolver põe o pedido de volta na fila com o motivo e sem catador", () => {
+  const e = comPedido(aceito());
+  e.catadores[0].prioridade = ["p1"];
+  const novo = reduzir(e, { type: "devolver", id: "p1", catadorId: "c1", motivo: "ninguem-atendeu", em: "2026-01-01T16:00:00" });
+  assert.equal(novo.pedidos[0].status, "aguardando");
+  assert.equal(novo.pedidos[0].catadorId, undefined);
+  assert.deepEqual(novo.pedidos[0].ocorrencias, [
+    { motivo: "ninguem-atendeu", catadorId: "c1", em: "2026-01-01T16:00:00" },
+  ]);
+  assert.deepEqual(novo.catadores[0].prioridade, []);
+  assert.equal(novo.solicitantes[0].saldo, 100);
+  assert.equal(novo.catadores[0].coletas, 5);
+});
+
+test("devolver só vale para o catador dono e para pedido aceito; as ocorrências se acumulam", () => {
+  const e = comPedido(aceito());
+  const devolver = { type: "devolver", id: "p1", catadorId: "c1", motivo: "material-diferente", em: "t1" } as const;
+  assert.equal(reduzir(e, { ...devolver, catadorId: "c2" }), e);
+  const ag = comPedido(pedido());
+  assert.equal(reduzir(ag, devolver), ag);
+  const volta = reduzir(e, devolver);
+  const aceitoDeNovo = reduzir(volta, { type: "aceitar", ids: ["p1"], catadorId: "c1" });
+  const segunda = reduzir(aceitoDeNovo, { ...devolver, motivo: "nao-posso-ir", em: "t2" });
+  assert.deepEqual(segunda.pedidos[0].ocorrencias?.map((o) => o.motivo), ["material-diferente", "nao-posso-ir"]);
+});
+
+test("coletar com menos do que o pedido paga só o coletado", () => {
+  const e = comPedido(aceito());
+  const novo = reduzir(e, { ...coletar, itensColetados: [{ materialId: "pet", quantidade: 1 }] });
+  assert.equal(novo.pedidos[0].status, "coletado");
+  assert.equal(novo.pedidos[0].pontos, 10);
+  assert.deepEqual(novo.pedidos[0].itensColetados, [{ materialId: "pet", quantidade: 1 }]);
+  assert.equal(novo.solicitantes[0].saldo, 110);
+});
+
+test("coletar descarta itens zerados e não guarda itensColetados quando é o pedido inteiro", () => {
+  const dois = pedido({
+    status: "aceito",
+    catadorId: "c1",
+    itens: [
+      { materialId: "pet", quantidade: 2 },
+      { materialId: "vidro", quantidade: 4 },
+    ],
+  });
+  const parcial = reduzir(comPedido(dois), {
+    ...coletar,
+    itensColetados: [
+      { materialId: "pet", quantidade: 2 },
+      { materialId: "vidro", quantidade: 0 },
+    ],
+  });
+  assert.deepEqual(parcial.pedidos[0].itensColetados, [{ materialId: "pet", quantidade: 2 }]);
+  assert.equal(parcial.pedidos[0].pontos, 20);
+  assert.equal(reduzir(comPedido(aceito()), coletar).pedidos[0].itensColetados, undefined);
+});
+
+test("coletar recusa quantidade acima do pedido, vazia, inválida ou de material fora do pedido", () => {
+  const e = comPedido(aceito());
+  for (const itens of [
+    [{ materialId: "pet", quantidade: 3 }],
+    [{ materialId: "pet", quantidade: 0 }],
+    [],
+    [{ materialId: "pet", quantidade: Number.NaN }],
+    [{ materialId: "pet", quantidade: -1 }],
+    [{ materialId: "vidro", quantidade: 1 }],
+  ] as const) {
+    assert.equal(reduzir(e, { ...coletar, itensColetados: [...itens] }), e);
+  }
+});
+
+test("coletar tira a parada da prioridade", () => {
+  const e = comPedido(aceito());
+  e.catadores[0].prioridade = ["p1", "outra"];
+  assert.deepEqual(reduzir(e, coletar).catadores[0].prioridade, ["outra"]);
+});
+
+test("priorizar põe a parada na frente, sem repetir, e só vale para parada do próprio catador", () => {
+  const e: Estado = {
+    ...base(),
+    pedidos: [
+      pedido({ id: "a", status: "aceito", catadorId: "c1" }),
+      pedido({ id: "b", status: "aceito", catadorId: "c1" }),
+      pedido({ id: "z", status: "aceito", catadorId: "c2" }),
+    ],
+  };
+  const um = reduzir(e, { type: "priorizar", id: "b", catadorId: "c1" });
+  assert.deepEqual(um.catadores[0].prioridade, ["b"]);
+  const dois = reduzir(um, { type: "priorizar", id: "a", catadorId: "c1" });
+  assert.deepEqual(dois.catadores[0].prioridade, ["a", "b"]);
+  assert.equal(reduzir(dois, { type: "priorizar", id: "a", catadorId: "c1" }), dois);
+  assert.equal(reduzir(e, { type: "priorizar", id: "z", catadorId: "c1" }), e);
+  assert.equal(reduzir(e, { type: "priorizar", id: "b", catadorId: "fantasma" }), e);
+});
+
+test("ajustar-preferencias guarda o normalizado e ignora o que não muda", () => {
+  const e = base();
+  const novo = reduzir(e, {
+    type: "ajustar-preferencias",
+    catadorId: "c1",
+    preferencias: { ...PREFERENCIAS_PADRAO, maxParadas: 99, raioM: 700, materiais: ["pet", "inexistente" as never] },
+  });
+  assert.equal(novo.catadores[0].preferencias?.maxParadas, 8);
+  assert.equal(novo.catadores[0].preferencias?.raioM, 1000);
+  assert.deepEqual(novo.catadores[0].preferencias?.materiais, ["pet"]);
+  assert.equal(reduzir(novo, { type: "ajustar-preferencias", catadorId: "c1", preferencias: novo.catadores[0].preferencias! }), novo);
+  assert.equal(reduzir(e, { type: "ajustar-preferencias", catadorId: "fantasma", preferencias: PREFERENCIAS_PADRAO }), e);
+});
+
+test("cancelar-em-rota cancela a parada aceita e avisa o catador", () => {
+  const e = comPedido(aceito());
+  e.catadores[0].prioridade = ["p1"];
+  const novo = reduzir(e, { type: "cancelar-em-rota", id: "p1", em: "2026-01-01T16:30:00" });
+  assert.equal(novo.pedidos[0].status, "cancelado");
+  assert.deepEqual(novo.pedidos[0].ocorrencias, [
+    { motivo: "cancelado-pelo-solicitante", catadorId: "c1", em: "2026-01-01T16:30:00", vista: false },
+  ]);
+  assert.deepEqual(novo.catadores[0].prioridade, []);
+  const ag = comPedido(pedido());
+  assert.equal(reduzir(ag, { type: "cancelar-em-rota", id: "p1", em: "t" }), ag);
+  assert.equal(reduzir(novo, { type: "cancelar-em-rota", id: "p1", em: "t" }), novo);
+});
+
+test("dispensar-ocorrencias marca como vistas, uma vez", () => {
+  const e = comPedido(
+    pedido({ status: "cancelado", catadorId: "c1", ocorrencias: [{ motivo: "cancelado-pelo-solicitante", catadorId: "c1", em: "t", vista: false }] }),
+  );
+  const novo = reduzir(e, { type: "dispensar-ocorrencias", id: "p1" });
+  assert.equal(novo.pedidos[0].ocorrencias?.[0].vista, true);
+  assert.equal(reduzir(novo, { type: "dispensar-ocorrencias", id: "p1" }), novo);
+  const sem = comPedido(pedido());
+  assert.equal(reduzir(sem, { type: "dispensar-ocorrencias", id: "p1" }), sem);
+});
+
+test("estado salvo antigo, sem os campos novos, continua válido", () => {
+  const e = comPedido(aceito());
+  assert.deepEqual(parseEstado(JSON.stringify(e)), e);
+  assert.equal(e.catadores[0].preferencias, undefined);
 });
