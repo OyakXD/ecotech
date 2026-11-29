@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { MapaQuixada } from "@/components/mapa/mapa-quixada";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,9 +17,16 @@ import { minutosDoTrajeto, trajeto } from "@/lib/trajeto";
 import { obterEstado, useDispatch, useEstado } from "@/lib/store";
 import { descreverItens, nomeDoSolicitante } from "@/components/cidadao/compartilhado";
 import { GavetaSobreMapa } from "./gaveta-sobre-mapa";
+import { filtrarParaCatador, preferenciasDoCatador, vagasRestantes } from "@/lib/catador";
 import { resumoDaRota, SemCatador, useCatador } from "./compartilhado";
 
 const AVISO_INDISPONIVEL = "Alguns pedidos não estão mais disponíveis. Eles saíram da sua seleção.";
+const AVISO_FORA =
+  "Você está indisponível. Volte a ficar disponível em Ajustes para aceitar pedidos.";
+const AVISO_SEM_VAGAS = (vagas: number) =>
+  vagas > 0
+    ? `Você só tem ${vagas} ${vagas === 1 ? "vaga" : "vagas"} na rota. Desmarque uma parada ou aumente o máximo em Ajustes.`
+    : "Sua rota está cheia. Conclua ou devolva uma parada, ou aumente o máximo em Ajustes.";
 
 export function PedidosProximos() {
   const estado = useEstado();
@@ -35,7 +42,11 @@ export function PedidosProximos() {
   // antigo não reaparece na volta.
   useEffect(() => () => setAviso(null), []);
 
-  const disponiveis = estado.pedidos.filter((p) => p.status === "aguardando");
+  // Fila inteira e o que cabe nos ajustes do catador (material, janela e distância).
+  const fila = estado.pedidos.filter((p) => p.status === "aguardando");
+  const { visiveis: disponiveis, ocultos } = catador
+    ? filtrarParaCatador(fila, catador, estado.materiais)
+    : { visiveis: fila, ocultos: { materiais: 0, janela: 0, raio: 0, total: 0 } };
 
   // Outra aba pode ter aceitado ou cancelado pedidos que estão selecionados
   // aqui. O store avisa pelo evento `storage`; ao notar, tira da seleção e
@@ -64,8 +75,15 @@ export function PedidosProximos() {
   );
   const minutos = minutosDoTrajeto(percurso.segundos, escolhidos.length);
   const temSelecao = escolhidos.length > 0;
+  const disponivel = preferenciasDoCatador(catador, estado.materiais).disponivel;
+  const vagas = vagasRestantes(estado.pedidos, catador);
 
   function alternar(id: string) {
+    // Marcar além das vagas: explica em vez de deixar a pessoa descobrir no aceitar.
+    if (!selecionados.includes(id) && selecionados.length >= vagas) {
+      setAviso(AVISO_SEM_VAGAS(vagas));
+      return;
+    }
     setAviso(null);
     setSelecionados((atual) =>
       atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id],
@@ -94,7 +112,16 @@ export function PedidosProximos() {
     );
     setSelecionados([]);
     if (aceitos.length === 0) {
-      setAviso(AVISO_INDISPONIVEL);
+      // O reducer recusa tudo ou nada: sem vaga, indisponível ou pedido que saiu da fila.
+      const agora = obterEstado();
+      const eu = agora.catadores.find((c) => c.id === catador.id);
+      setAviso(
+        eu && !preferenciasDoCatador(eu, agora.materiais).disponivel
+          ? AVISO_FORA
+          : eu && ids.length > vagasRestantes(agora.pedidos, eu)
+            ? AVISO_SEM_VAGAS(vagasRestantes(agora.pedidos, eu))
+            : AVISO_INDISPONIVEL,
+      );
       return;
     }
     setAviso(null);
@@ -108,8 +135,23 @@ export function PedidosProximos() {
         <Card>
           <EmptyState
             icone="pino"
-            titulo="Nenhum pedido por perto agora"
-            texto="Quando alguém pedir coleta, o pedido aparece aqui sem precisar recarregar a tela."
+            titulo={
+              ocultos.total > 0
+                ? "Seus ajustes escondem os pedidos"
+                : "Nenhum pedido por perto agora"
+            }
+            texto={
+              ocultos.total > 0
+                ? `${numero(ocultos.total)} ${ocultos.total === 1 ? "pedido está" : "pedidos estão"} fora do que você escolheu levar (material, janela ou distância).`
+                : "Quando alguém pedir coleta, o pedido aparece aqui sem precisar recarregar a tela."
+            }
+            acao={
+              ocultos.total > 0 ? (
+                <ButtonLink href="/catador/ajustes" variante="secundario">
+                  Mudar ajustes
+                </ButtonLink>
+              ) : undefined
+            }
           />
         </Card>
       </div>
@@ -148,7 +190,8 @@ export function PedidosProximos() {
         titulo={<>Aguardando coleta ({numero(disponiveis.length)})</>}
         resumo={
           <p className="text-sm text-text-muted">
-            Marque os que cabem no seu percurso. Pedidos e distâncias de exemplo.
+            Marque os que cabem no seu percurso. Você tem {numero(vagas)}{" "}
+            {vagas === 1 ? "vaga" : "vagas"}. Pedidos e distâncias de exemplo.
           </p>
         }
         rodape={
@@ -168,14 +211,16 @@ export function PedidosProximos() {
               aria-live="polite"
               className="text-base font-semibold text-graphite"
             >
-              {temSelecao
-                ? resumoDaRota(escolhidos.length, percurso.distanciaM, minutos)
-                : "Selecione pedidos para montar a rota"}
+              {!disponivel
+                ? "Você está indisponível"
+                : temSelecao
+                  ? resumoDaRota(escolhidos.length, percurso.distanciaM, minutos)
+                  : "Selecione pedidos para montar a rota"}
             </p>
             <Button
               variante="primario"
               fullWidth
-              disabled={!temSelecao}
+              disabled={!temSelecao || !disponivel}
               aria-describedby={`${uid}-resumo-rota`}
               onClick={aceitar}
             >
@@ -185,6 +230,24 @@ export function PedidosProximos() {
           </div>
         }
       >
+        {ocultos.total > 0 && (
+          <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted">
+            {numero(ocultos.total)} {ocultos.total === 1 ? "pedido ficou" : "pedidos ficaram"} de
+            fora dos seus ajustes.
+            <ButtonLink href="/catador/ajustes" variante="terciario">
+              Mudar ajustes
+            </ButtonLink>
+          </p>
+        )}
+        {!disponivel && (
+          <p className="mb-3 flex items-start gap-2 rounded-lg border border-warning bg-white p-3 text-sm font-semibold text-graphite">
+            <Icon nome="megafone" className="mt-0.5 text-warning" />
+            Você está indisponível: dá para ver os pedidos, mas não aceitar.
+            <ButtonLink href="/catador/ajustes" variante="terciario">
+              Ajustes
+            </ButtonLink>
+          </p>
+        )}
         <ul className="flex flex-col gap-3">
           {porDistancia.map(({ pedido, dist }, indice) => {
             const marcado = validos.includes(pedido.id);

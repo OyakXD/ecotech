@@ -5,6 +5,8 @@ import {
   type Janela,
   type Material,
   type MaterialId,
+  type MotivoOcorrencia,
+  type Ocorrencia,
   type Pedido,
   type Ponto,
   type PreferenciasCatador,
@@ -127,4 +129,25 @@ export function ordenarParadas(
   const resto = paradas.filter((p) => !frente.includes(p.id));
   const ultima = frente.length > 0 ? (porId.get(frente[frente.length - 1])?.ponto ?? origem) : origem;
   return [...frente, ...ordenarRota(ultima, resto).ordem];
+}
+
+const ROTULOS: Record<MotivoOcorrencia, string> = {
+  "ninguem-atendeu": "Ninguém atendeu",
+  "material-diferente": "Material diferente do pedido",
+  "endereco-nao-encontrado": "Endereço não encontrado",
+  "nao-posso-ir": "O catador não pôde ir",
+  "cancelado-pelo-solicitante": "Cancelado por quem pediu",
+};
+
+export const rotuloDoMotivo = (m: MotivoOcorrencia): string => ROTULOS[m];
+
+export type OcorrenciaDoPedido = Ocorrencia & { pedido: Pedido };
+
+// As ocorrências de todos os pedidos, da mais nova para a mais velha (datas ISO
+// comparam como texto), até `limite`.
+export function ocorrenciasRecentes(pedidos: Pedido[], limite: number): OcorrenciaDoPedido[] {
+  return pedidos
+    .flatMap((pedido) => (pedido.ocorrencias ?? []).map((o) => ({ ...o, pedido })))
+    .sort((a, b) => (a.em < b.em ? 1 : a.em > b.em ? -1 : 0))
+    .slice(0, limite);
 }

@@ -27,7 +27,8 @@ export type IconeNome =
   | "vidro"
   | "gota"
   | "chip"
-  | "sacola";
+  | "sacola"
+  | "ajustes";
 
 // Traçados em grade 24x24, traço de 1,75, pontas arredondadas, currentColor.
 const TRACADOS: Record<IconeNome, ReactNode> = {
@@ -157,6 +158,13 @@ const TRACADOS: Record<IconeNome, ReactNode> = {
     <>
       <path d="M6 8h12l-1 12H7L6 8Z" />
       <path d="M9 8V7a3 3 0 0 1 6 0v1" />
+    </>
+  ),
+  ajustes: (
+    <>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
     </>
   ),
   reiniciar: (

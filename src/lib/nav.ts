@@ -57,6 +57,7 @@ export const NAV: Record<Perfil, ItemNav[]> = {
   catador: [
     { href: "/catador", rotulo: "Pedidos", icone: "pino" },
     { href: "/catador/rota", rotulo: "Rota", icone: "rota" },
+    { href: "/catador/ajustes", rotulo: "Ajustes", icone: "ajustes" },
   ],
   prefeitura: [
     { href: "/prefeitura", rotulo: "Painel", icone: "grafico" },

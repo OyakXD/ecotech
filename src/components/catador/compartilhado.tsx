@@ -1,15 +1,17 @@
 "use client";
 
 import { EmptyState } from "@/components/ui/empty-state";
-import { DEMO } from "@/data/seed";
+import { useCatadorAtivoId } from "@/lib/catador-ativo";
 import { numero } from "@/lib/format";
 import { useEstado } from "@/lib/store";
 import type { Catador } from "@/lib/types";
 
-// Catador do perfil de demonstração; undefined se sumiu do estado.
+// Catador que está usando o app (o João, ou outro escolhido no modo de teste);
+// undefined se sumiu do estado.
 export function useCatador(): Catador | undefined {
   const estado = useEstado();
-  return estado.catadores.find((c) => c.id === DEMO.catador);
+  const id = useCatadorAtivoId();
+  return estado.catadores.find((c) => c.id === id);
 }
 
 export function SemCatador() {

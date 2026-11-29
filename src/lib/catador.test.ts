@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   filtrarParaCatador,
+  ocorrenciasRecentes,
+  rotuloDoMotivo,
   normalizarPreferencias,
   ordenarParadas,
   PREFERENCIAS_PADRAO,
@@ -165,4 +167,30 @@ test("ordenarParadas ignora prioridade de parada que não está mais na rota", (
   const origem = { lng: -39.0, lat: -4.96 };
   const paradas = [{ id: "a", ponto: { lng: -39.001, lat: -4.96 } }];
   assert.deepEqual(ordenarParadas(origem, paradas, ["fantasma", "a", "a"]), ["a"]);
+});
+
+test("rotuloDoMotivo escreve cada motivo em português simples", () => {
+  assert.equal(rotuloDoMotivo("ninguem-atendeu"), "Ninguém atendeu");
+  assert.equal(rotuloDoMotivo("material-diferente"), "Material diferente do pedido");
+  assert.equal(rotuloDoMotivo("endereco-nao-encontrado"), "Endereço não encontrado");
+  assert.equal(rotuloDoMotivo("nao-posso-ir"), "O catador não pôde ir");
+  assert.equal(rotuloDoMotivo("cancelado-pelo-solicitante"), "Cancelado por quem pediu");
+});
+
+test("ocorrenciasRecentes junta as de todos os pedidos, da mais nova para a mais velha, com limite", () => {
+  const pedidos = [
+    pedido("a", { ocorrencias: [{ motivo: "ninguem-atendeu", catadorId: "c1", em: "2026-01-02T10:00:00" }] }),
+    pedido("b", {
+      bairro: "Combate",
+      ocorrencias: [
+        { motivo: "nao-posso-ir", catadorId: "c2", em: "2026-01-03T09:00:00" },
+        { motivo: "material-diferente", catadorId: "c1", em: "2026-01-01T08:00:00" },
+      ],
+    }),
+    pedido("c"),
+  ];
+  const r = ocorrenciasRecentes(pedidos, 2);
+  assert.deepEqual(r.map((o) => [o.pedido.id, o.motivo]), [["b", "nao-posso-ir"], ["a", "ninguem-atendeu"]]);
+  assert.equal(ocorrenciasRecentes(pedidos, 10).length, 3);
+  assert.deepEqual(ocorrenciasRecentes([pedido("c")], 5), []);
 });

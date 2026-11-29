@@ -11,10 +11,16 @@ import { Revelar } from "@/components/ui/revelar";
 import { pontosDoPedido } from "@/lib/coleta";
 import { hora, numero } from "@/lib/format";
 import { ROTAS } from "@/data/rotas";
-import { ordenarRota } from "@/lib/route";
 import { minutosDoTrajeto, trajeto } from "@/lib/trajeto";
 import { novoId, obterEstado, useDispatch, useEstado } from "@/lib/store";
-import type { Pedido } from "@/lib/types";
+import { ordenarParadas, rotuloDoMotivo } from "@/lib/catador";
+import {
+  MOTIVOS_FALHA,
+  type ItemPedido,
+  type MaterialId,
+  type MotivoFalha,
+  type Pedido,
+} from "@/lib/types";
 import { descreverItens, nomeDoSolicitante } from "@/components/cidadao/compartilhado";
 import { Contador } from "@/components/ui/contador";
 import { Explosao } from "@/components/ui/explosao";
@@ -22,6 +28,9 @@ import { GavetaSobreMapa } from "./gaveta-sobre-mapa";
 import { resumoDaRota, SemCatador, useCatador } from "./compartilhado";
 
 type Feedback = { ok: boolean; texto: string };
+
+// Quantidade coletada por pedido e material, quando o catador mexe nela.
+type Coletadas = Record<string, Partial<Record<MaterialId, number>>>;
 
 export function Rota() {
   const estado = useEstado();
@@ -33,6 +42,9 @@ export function Rota() {
   const [concluidas, setConcluidas] = useState<{ id: string; pontos: number }[]>([]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const confirmacao = useRef<HTMLParagraphElement>(null);
+  const [coletadas, setColetadas] = useState<Coletadas>({});
+  // Parada com o painel "Não consegui coletar" aberto, e o motivo marcado.
+  const [devolvendo, setDevolvendo] = useState<{ id: string; motivo: MotivoFalha } | null>(null);
 
   // Com cacheComponents o Next mantém esta tela viva (escondida) ao navegar
   // para outra rota; a limpeza do efeito roda quando ela é escondida, então a
@@ -41,6 +53,8 @@ export function Rota() {
     () => () => {
       setConcluidas([]);
       setFeedback(null);
+      setColetadas({});
+      setDevolvendo(null);
     },
     [],
   );
@@ -59,13 +73,63 @@ export function Rota() {
 
   const aceitos = estado.pedidos.filter((p) => p.status === "aceito" && p.catadorId === catador.id);
   const origem = catador.posicao;
-  const rota = ordenarRota(
+  const ordem = ordenarParadas(
     origem,
     aceitos.map((p) => ({ id: p.id, ponto: p.ponto })),
+    catador.prioridade ?? [],
   );
-  const paradas = rota.ordem
+  const paradas = ordem
     .map((id) => aceitos.find((p) => p.id === id))
     .filter((p): p is Pedido => Boolean(p));
+  // Paradas que quem pediu cancelou depois de o catador aceitar: ele precisa ficar sabendo.
+  const cancelados = estado.pedidos.filter(
+    (p) =>
+      p.catadorId === catador.id &&
+      p.status === "cancelado" &&
+      p.ocorrencias?.some((o) => o.vista !== true),
+  );
+
+  // O que vai como coletado: as quantidades ajustadas, nunca acima do pedido.
+  function itensDe(pedido: Pedido): ItemPedido[] {
+    return pedido.itens.map((i) => ({
+      materialId: i.materialId,
+      quantidade: Math.min(
+        i.quantidade,
+        Math.max(0, coletadas[pedido.id]?.[i.materialId] ?? i.quantidade),
+      ),
+    }));
+  }
+  const mudou = (pedido: Pedido) =>
+    itensDe(pedido).some((i, k) => i.quantidade !== pedido.itens[k].quantidade);
+
+  function devolver() {
+    if (!catador || !devolvendo) return;
+    const alvo = obterEstado().pedidos.find((p) => p.id === devolvendo.id);
+    dispatch({
+      type: "devolver",
+      id: devolvendo.id,
+      catadorId: catador.id,
+      motivo: devolvendo.motivo,
+      em: hora(new Date()),
+    });
+    const voltou =
+      obterEstado().pedidos.find((p) => p.id === devolvendo.id)?.status === "aguardando";
+    setDevolvendo(null);
+    setFeedback(
+      voltou
+        ? {
+            ok: true,
+            texto: `Voltou para a fila: ${alvo?.endereco ?? "parada"} (${rotuloDoMotivo(devolvendo.motivo)}).`,
+          }
+        : { ok: false, texto: "Esta parada não está mais na sua rota." },
+    );
+  }
+
+  function puxar(pedido: Pedido) {
+    if (!catador) return;
+    dispatch({ type: "priorizar", id: pedido.id, catadorId: catador.id });
+    setFeedback({ ok: true, texto: `Agora é a próxima parada: ${pedido.endereco}.` });
+  }
   const percurso = trajeto([origem, ...paradas.map((p) => p.ponto)], ROTAS);
   const minutos = minutosDoTrajeto(percurso.segundos, paradas.length);
 
@@ -78,12 +142,20 @@ export function Rota() {
       setFeedback({ ok: false, texto: "Esta parada não está mais na sua rota." });
       return;
     }
+    if (itensDe(pedido).every((i) => i.quantidade === 0)) {
+      setFeedback({
+        ok: false,
+        texto: 'Marque ao menos uma quantidade coletada, ou use "Não consegui coletar".',
+      });
+      return;
+    }
     dispatch({
       type: "coletar",
       id: pedido.id,
       catadorId: catador.id,
       lancamentoId: novoId("l"),
       em: hora(new Date()),
+      ...(mudou(pedido) ? { itensColetados: itensDe(pedido).filter((i) => i.quantidade > 0) } : {}),
     });
     // O reducer recusa, por exemplo, se o cadastro de quem pediu sumiu.
     const depois = obterEstado();
@@ -104,11 +176,47 @@ export function Rota() {
     });
   }
 
+  const avisosCancelados =
+    cancelados.length > 0 ? (
+      <div className="flex flex-col gap-2 rounded-lg border border-warning bg-white p-3">
+        {cancelados.map((p) => (
+          <div key={p.id} className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-start gap-2 text-sm font-semibold text-graphite">
+              <Icon nome="megafone" className="mt-0.5 shrink-0 text-warning" />
+              Quem pediu cancelou a parada em {p.endereco}. Ela saiu da sua rota.
+            </p>
+            <Button
+              variante="terciario"
+              onClick={() => dispatch({ type: "dispensar-ocorrencias", id: p.id })}
+            >
+              Entendi
+            </Button>
+          </div>
+        ))}
+      </div>
+    ) : null;
+
   const totalPontos = concluidas.reduce((soma, c) => soma + c.pontos, 0);
 
   if (paradas.length === 0) {
     return (
       <div className="flex flex-col gap-4">
+        {avisosCancelados}
+        <div role="status" className="sr-only">
+          {feedback?.texto}
+        </div>
+        {feedback && (
+          <p
+            ref={confirmacao}
+            tabIndex={-1}
+            className={`flex items-center gap-2 rounded-lg p-3 text-base font-semibold focus:outline-3 focus:outline-offset-2 focus:outline-tech-blue ${
+              feedback.ok ? "bg-mint-wash text-primary-strong" : "bg-danger/10 text-danger"
+            }`}
+          >
+            <Icon nome={feedback.ok ? "check" : "x"} />
+            {feedback.texto}
+          </p>
+        )}
         <div>
           <h1 className="text-2xl font-bold text-graphite">Sua rota</h1>
           <p className="mt-1 text-base text-text-muted">
@@ -161,7 +269,7 @@ export function Rota() {
         mapa={(reserva) => (
           <MapaQuixada
             pedidos={paradas}
-            rota={{ origem, ordem: rota.ordem }}
+            rota={{ origem, ordem }}
             posicaoCatador={catador.posicao}
             altura="tela"
             reservaInferior={reserva}
@@ -195,6 +303,7 @@ export function Rota() {
           <div className="flex flex-col gap-3 px-4 py-3">
             {/* Região viva sempre montada: leitores de tela só anunciam texto que
                 entra depois de montada. */}
+            {avisosCancelados}
             <div role="status" className="sr-only">
               {feedback?.texto}
             </div>
@@ -279,8 +388,18 @@ export function Rota() {
                   </p>
                   <p className="text-sm text-text-muted">Retirada: {pedido.janela}</p>
                   <p className="flex flex-wrap gap-2">
-                    <Chip tom="ok" icone="trofeu">
-                      cerca de {numero(pts)} pts
+                    <Chip tom={proxima && mudou(pedido) ? "aviso" : "ok"} icone="trofeu">
+                      {proxima && mudou(pedido) ? "coleta parcial: " : ""}cerca de{" "}
+                      {numero(
+                        proxima
+                          ? pontosDoPedido(
+                              itensDe(pedido).filter((i) => i.quantidade > 0),
+                              estado.materiais,
+                              estado.destaque,
+                            )
+                          : pts,
+                      )}{" "}
+                      pts
                     </Chip>
                     {proxima && (
                       <Chip tom="ok" icone="caminhao">
@@ -288,8 +407,91 @@ export function Rota() {
                       </Chip>
                     )}
                   </p>
-                  {!proxima && (
-                    <p className="text-sm font-medium text-text-muted">Depois da parada {i}</p>
+                  {proxima && (
+                    <div className="flex flex-col gap-2 border-t border-border-soft pt-3">
+                      <p className="text-sm font-semibold text-graphite">Quanto você coletou?</p>
+                      {pedido.itens.map((it) => {
+                        const m = estado.materiais.find((x) => x.id === it.materialId);
+                        return (
+                          <QuantidadeColetada
+                            key={it.materialId}
+                            nome={m?.nome ?? "Material"}
+                            unidade={m?.unidade ?? "un"}
+                            pedido={it.quantidade}
+                            valor={
+                              itensDe(pedido).find((x) => x.materialId === it.materialId)
+                                ?.quantidade ?? it.quantidade
+                            }
+                            onChange={(n) =>
+                              setColetadas((a) => ({
+                                ...a,
+                                [pedido.id]: { ...a[pedido.id], [it.materialId]: n },
+                              }))
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {!proxima && (
+                      <>
+                        <span className="text-sm font-medium text-text-muted">
+                          Depois da parada {i}
+                        </span>
+                        <Button variante="secundario" onClick={() => puxar(pedido)}>
+                          Fazer esta agora
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      variante="terciario"
+                      aria-expanded={devolvendo?.id === pedido.id}
+                      onClick={() =>
+                        setDevolvendo(
+                          devolvendo?.id === pedido.id
+                            ? null
+                            : { id: pedido.id, motivo: "ninguem-atendeu" },
+                        )
+                      }
+                    >
+                      Não consegui coletar
+                    </Button>
+                  </div>
+                  {devolvendo?.id === pedido.id && (
+                    <fieldset className="flex flex-col gap-2 rounded-lg bg-mint-surface p-3">
+                      <legend className="mb-1 text-sm font-semibold text-graphite">
+                        O que aconteceu?
+                      </legend>
+                      {MOTIVOS_FALHA.map((motivo) => (
+                        <label
+                          key={motivo}
+                          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-base text-graphite has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-tech-blue"
+                        >
+                          <input
+                            type="radio"
+                            name={`motivo-${pedido.id}`}
+                            // Foco no primeiro motivo ao abrir: a lista rola e a gaveta abre.
+                            autoFocus={motivo === MOTIVOS_FALHA[0]}
+                            checked={devolvendo.motivo === motivo}
+                            onChange={() => setDevolvendo({ id: pedido.id, motivo })}
+                            className="size-5 accent-primary-strong"
+                          />
+                          {rotuloDoMotivo(motivo)}
+                        </label>
+                      ))}
+                      <p className="text-sm text-text-muted">
+                        O pedido volta para a fila e quem pediu é avisado. Ninguém recebe pontos.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button variante="primario" onClick={devolver}>
+                          Voltar para a fila
+                        </Button>
+                        <Button variante="secundario" onClick={() => setDevolvendo(null)}>
+                          Cancelar
+                        </Button>
+                      </div>
+                    </fieldset>
                   )}
                 </div>
               </Revelar>
@@ -298,5 +500,54 @@ export function Rota() {
         </ol>
       </GavetaSobreMapa>
     </>
+  );
+}
+
+const BOTAO_QTD =
+  "inline-flex size-11 items-center justify-center rounded-md border-[1.5px] border-primary-strong bg-white text-primary-strong transition-colors duration-200 hover:bg-mint-wash motion-reduce:transition-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tech-blue aria-disabled:cursor-not-allowed aria-disabled:border-transparent aria-disabled:bg-mint-wash aria-disabled:text-text-muted";
+
+// Quantidade de um material de fato coletada: de zero até o que foi pedido.
+function QuantidadeColetada({
+  nome,
+  unidade,
+  pedido,
+  valor,
+  onChange,
+}: {
+  nome: string;
+  unidade: string;
+  pedido: number;
+  valor: number;
+  onChange: (n: number) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={`Quantidade coletada de ${nome}`}
+      className="flex items-center gap-2"
+    >
+      <button
+        type="button"
+        className={BOTAO_QTD}
+        aria-label={`Diminuir ${nome} coletado`}
+        aria-disabled={valor <= 0 || undefined}
+        onClick={() => valor > 0 && onChange(valor - 1)}
+      >
+        <Icon nome="menos" />
+      </button>
+      <span aria-live="polite" className="min-w-24 text-center text-base text-graphite">
+        <strong className="tabular-nums">{numero(valor)}</strong> de {numero(pedido)} {unidade}
+      </span>
+      <button
+        type="button"
+        className={BOTAO_QTD}
+        aria-label={`Aumentar ${nome} coletado`}
+        aria-disabled={valor >= pedido || undefined}
+        onClick={() => valor < pedido && onChange(valor + 1)}
+      >
+        <Icon nome="mais" />
+      </button>
+      <span className="text-sm text-text-muted">{nome}</span>
+    </div>
   );
 }

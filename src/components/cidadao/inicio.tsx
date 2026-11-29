@@ -7,6 +7,7 @@ import { Chip } from "@/components/ui/chip";
 import { MapaAcompanhamento } from "@/components/mapa/mapa-acompanhamento";
 import { Icon, ICONE_DO_MATERIAL } from "@/components/ui/icon";
 import { beneficiosAlcancaveis, proximoBeneficio } from "@/lib/beneficios";
+import { rotuloDoMotivo } from "@/lib/catador";
 import { formatarEm, numero } from "@/lib/format";
 import { PERFIS } from "@/lib/nav";
 import { obterEstado, useDispatch, useEstado } from "@/lib/store";
@@ -200,6 +201,18 @@ export function Inicio({ perfil }: { perfil: PerfilMovel }) {
                 <p className="text-sm text-text-muted">
                   {descreverItens(estado, ativo)}. Retirada: {ativo.janela}.
                 </p>
+                {ativo.status === "aguardando" &&
+                  ativo.ocorrencias &&
+                  ativo.ocorrencias.length > 0 && (
+                    <p className="flex items-start gap-2 rounded-lg bg-mint-wash p-3 text-sm font-semibold text-graphite">
+                      <Icon nome="megafone" className="mt-0.5 shrink-0 text-primary-strong" />O
+                      catador não conseguiu coletar (
+                      {rotuloDoMotivo(
+                        ativo.ocorrencias[ativo.ocorrencias.length - 1].motivo,
+                      ).toLowerCase()}
+                      ). Seu pedido voltou para a fila.
+                    </p>
+                  )}
                 {ativo.status === "aguardando" && (
                   <Button
                     variante="secundario"

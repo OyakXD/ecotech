@@ -11,6 +11,7 @@ import { Icon, type IconeNome } from "@/components/ui/icon";
 import { MapaQuixada } from "@/components/mapa/mapa-quixada";
 import { BAIRROS, COLETAS_POR_SEMANA } from "@/data/seed";
 import { dataBR, formatarEm, numero } from "@/lib/format";
+import { ocorrenciasRecentes, rotuloDoMotivo, type OcorrenciaDoPedido } from "@/lib/catador";
 import { variacaoSemanal } from "@/lib/semana";
 import { useEstado } from "@/lib/store";
 import type { Estado, Pedido, StatusPedido } from "@/lib/types";
@@ -168,6 +169,24 @@ const COLUNAS_SEMANA: Coluna<(typeof COLETAS_POR_SEMANA)[number]>[] = [
   { id: "coletas", rotulo: "Coletas", numerica: true, celula: (s) => numero(s.coletas) },
 ];
 
+const COLUNAS_OCORRENCIA: Coluna<OcorrenciaDoPedido>[] = [
+  { id: "motivo", rotulo: "Motivo", celula: (o) => rotuloDoMotivo(o.motivo) },
+  { id: "bairro", rotulo: "Bairro", celula: (o) => o.pedido.bairro },
+  { id: "em", rotulo: "Quando", celula: (o) => formatarEm(o.em) },
+  {
+    id: "situacao",
+    rotulo: "Situação do pedido",
+    celula: (o) => {
+      const st = STATUS[o.pedido.status];
+      return (
+        <Chip tom={st.tom} icone={st.icone}>
+          {st.rotulo}
+        </Chip>
+      );
+    },
+  },
+];
+
 function Secao({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
@@ -208,6 +227,7 @@ export function Painel() {
     { id: "em", rotulo: "Pedido em", celula: (p) => formatarEm(p.criadoEm) },
   ];
   const variacao = variacaoSemanal(COLETAS_POR_SEMANA);
+  const ocorrencias = ocorrenciasRecentes(estado.pedidos, 5);
   const ranking = BAIRROS.map((b) => {
     const deles = estado.pedidos.filter((p) => p.bairro === b.nome && p.status !== "cancelado");
     const conta = (st: StatusPedido) => deles.filter((p) => p.status === st).length;
@@ -410,6 +430,32 @@ export function Painel() {
           )}
         </Secao>
       </div>
+
+      <Secao id={`${uid}-ocorrencias`} titulo="Coletas que não aconteceram">
+        {ocorrencias.length === 0 ? (
+          <Card>
+            <EmptyState
+              icone="check"
+              titulo="Nenhuma ocorrência"
+              texto="Quando um catador não conseguir coletar, o motivo aparece aqui."
+            />
+          </Card>
+        ) : (
+          <>
+            <p className="text-sm text-text-muted">
+              Os pedidos voltam para a fila, com o motivo registrado. As{" "}
+              {numero(ocorrencias.length)} mais recentes.
+            </p>
+            <Tabela
+              legenda="Coletas que não aconteceram (exemplo)"
+              colunas={COLUNAS_OCORRENCIA}
+              linhas={ocorrencias}
+              chave={(o) => `${o.pedido.id}-${o.em}-${o.motivo}`}
+              titulo="motivo"
+            />
+          </>
+        )}
+      </Secao>
 
       <Secao id={`${uid}-recentes`} titulo="Pedidos recentes">
         {recentes.length === 0 ? (

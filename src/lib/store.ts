@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { ESTADO_INICIAL } from "../data/seed";
+import { DEMO, ESTADO_INICIAL } from "../data/seed";
+import { definirCatadorAtivo } from "./catador-ativo";
 import { parseEstado, reduzir } from "./coleta";
 import type { Acao, Estado } from "./types";
 
@@ -101,6 +102,7 @@ export function useDispatch(): (acao: Acao) => void {
 
 // Volta ao seed e apaga o que foi gravado.
 export function reiniciar(): void {
+  definirCatadorAtivo(DEMO.catador);
   gravarBruto(null);
   brutoAtual = null;
   estadoAtual = ESTADO_INICIAL;
