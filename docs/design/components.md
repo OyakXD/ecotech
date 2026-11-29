@@ -113,10 +113,9 @@ Controle de quantidade: `role="group"` rotulado, botão Diminuir, valor com unid
 
 ## Cabeçalho do app e seletor de perfil (`shell/`)
 
-- **`AppShell`**: **barra única** de 56px (`--barra-topo`) com o logo que leva a `/`, `EtiquetaExemplo` e `PerfilMenu`; `<main id="conteudo-<perfil>" tabIndex={-1}>` com skip link; navegação inferior (celular) e `SideNav` (a partir de `lg`). O conteúdo fica numa coluna (`LARGURA` por perfil) e a troca de tela passa por `TransicaoDeTela`. O `id` por perfil existe porque, com `cacheComponents`, mais de um layout pode estar montado ao mesmo tempo.
+- **`AppShell`**: **barra única** de 56px (`--barra-topo`) com o logo que leva a `/`, `EtiquetaExemplo` e `PerfilMenu`; `<main id="conteudo-<perfil>" tabIndex={-1}>` com skip link; navegação inferior (celular) e `SideNav` (a partir de `lg`). O conteúdo fica numa coluna (`LARGURA` por perfil) dentro de um `ViewTransition` (`update` por tipo de navegação, sentido dado por `tipoDeTransicao` em `src/lib/nav.ts` via `transitionTypes` dos links; sem `key`, para não descartar as telas preservadas do `cacheComponents`). Barra, nav inferior e rail têm `view-transition-name` e ficam ancorados. O `id` por perfil existe porque, com `cacheComponents`, mais de um layout pode estar montado ao mesmo tempo.
 - **`PerfilMenu`**: `<details>`/`<summary>` com o perfil atual e a lista "Trocar de perfil" (links para a raiz de cada perfil, `aria-current="page"` no atual), mais o rodapé "Protótipo com dados de exemplo" com `ReiniciarDados`. Fecha com Esc (devolvendo o foco ao `summary`), clique ou foco fora, escolha de um item e mudança de rota. O perfil ativo vem da URL.
 - **`ReiniciarDados`**: vive dentro do painel do `PerfilMenu`; o botão abre uma confirmação no próprio painel ("Apagar o que você fez no protótipo e voltar aos dados de exemplo?") com Cancelar e Reiniciar. O foco entra em Cancelar ao abrir e volta ao botão ao cancelar; ao reiniciar, o menu fecha e o foco vai ao `summary`.
-- **`TransicaoDeTela`** (`shell/transicao-de-tela.tsx`): `ViewTransition` com a rota como chave; o sentido vem do `transitionTypes` dos links da navegação (`tipoDeTransicao` em `src/lib/nav.ts`).
 
 ## Navegação inferior (`shell/bottom-nav.tsx`) e lateral (`shell/side-nav.tsx`)
 

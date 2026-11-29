@@ -366,9 +366,26 @@ h3 {
   border: 1px solid var(--color-border-soft);
 }
 
-/* Troca de tela com sentido (ver shell/transicao-de-tela.tsx): o conteúdo velho
-   esmaece e desliza para um lado e o novo entra do outro, 24px, 300 ms. A barra
-   e a navegação não participam (ficam fora da fronteira da transição). */
+/* Troca de tela com sentido (ver shell/app-shell.tsx): o conteúdo velho esmaece
+   e desliza para um lado e o novo entra do outro, 24px, 300 ms. A barra do topo
+   e as navegações têm nome de transição e ficam ancoradas, acima do conteúdo que
+   desliza; durante esses ~300 ms não recebem clique (o conteúdo recebe). */
+::view-transition-group(barra-topo),
+::view-transition-group(nav-inferior),
+::view-transition-group(nav-lateral) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(barra-topo),
+::view-transition-old(nav-inferior),
+::view-transition-old(nav-lateral) {
+  display: none;
+}
+::view-transition-new(barra-topo),
+::view-transition-new(nav-inferior),
+::view-transition-new(nav-lateral) {
+  animation: none;
+}
 ::view-transition {
   pointer-events: none;
 }

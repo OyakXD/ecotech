@@ -11,7 +11,10 @@ export function SideNav({ perfil }: { perfil: Perfil }) {
   const pathname = usePathname();
   const raiz = PERFIS[perfil].raiz;
   return (
-    <div className="sticky top-0 hidden h-dvh w-(--largura-rail) shrink-0 flex-col gap-6 border-r border-border-soft bg-white p-4 lg:flex">
+    <div
+      style={{ viewTransitionName: "nav-lateral" }}
+      className="sticky top-0 hidden h-dvh w-(--largura-rail) shrink-0 flex-col gap-6 border-r border-border-soft bg-white p-4 lg:flex"
+    >
       <Link
         href="/"
         aria-label="EcoTech: página inicial"
