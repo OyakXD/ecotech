@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ESTADO_INICIAL } from "../data/seed.ts";
-import { beneficiosAlcancaveis, proximoBeneficio } from "./beneficios.ts";
+import { beneficiosAlcancaveis, efeitoDoPedido, proximoBeneficio } from "./beneficios.ts";
 import type { Beneficio } from "./types.ts";
 
 const b = (id: string, custo: number, extra: Partial<Beneficio> = {}): Beneficio => ({
@@ -66,4 +66,45 @@ test("com o seed: Ana (140 pts) está a 10 pts da semana experimental", () => {
   const p = proximoBeneficio(ESTADO_INICIAL.beneficios, "cidadao", 140);
   assert.equal(p?.beneficio.id, "b-007");
   assert.equal(p?.falta, 10);
+});
+
+test("efeitoDoPedido: o saldo sobe e o benefício mais caro que passa a caber é o alcançado", () => {
+  const lista = [b("a", 50), b("b", 120), b("c", 150), b("d", 160), b("e", 300)];
+  const ef = efeitoDoPedido(lista, "cidadao", 100, 55);
+  assert.equal(ef.saldoDepois, 155);
+  assert.equal(ef.alcanca?.id, "c");
+  assert.equal(ef.proximo?.beneficio.id, "d");
+  assert.equal(ef.proximo?.falta, 5);
+});
+
+test("efeitoDoPedido: sem cruzar nenhum custo, não alcança nada e o próximo continua", () => {
+  const ef = efeitoDoPedido([b("a", 50), b("b", 300)], "cidadao", 100, 20);
+  assert.equal(ef.alcanca, null);
+  assert.equal(ef.proximo?.beneficio.id, "b");
+  assert.equal(ef.proximo?.falta, 180);
+});
+
+test("efeitoDoPedido: estimativa zero ou negativa não muda o saldo", () => {
+  assert.equal(efeitoDoPedido([b("a", 150)], "cidadao", 100, 0).saldoDepois, 100);
+  assert.equal(efeitoDoPedido([b("a", 150)], "cidadao", 100, -5).saldoDepois, 100);
+  assert.equal(efeitoDoPedido([b("a", 150)], "cidadao", 100, 0).alcanca, null);
+});
+
+test("efeitoDoPedido: ignora o que já era alcançável, inativo, esgotado e de outro público", () => {
+  const lista = [
+    b("ja", 80),
+    b("inativo", 120, { ativo: false }),
+    b("esgotado", 130, { estoque: 0 }),
+    b("outro", 140, { publico: "comerciante" }),
+  ];
+  const ef = efeitoDoPedido(lista, "cidadao", 100, 60);
+  assert.equal(ef.alcanca, null);
+  assert.equal(ef.proximo, null);
+});
+
+test("com o seed: Ana (140) com +28 pts alcança a semana experimental e mira a roupa", () => {
+  const ef = efeitoDoPedido(ESTADO_INICIAL.beneficios, "cidadao", 140, 28);
+  assert.equal(ef.saldoDepois, 168);
+  assert.equal(ef.alcanca?.id, "b-007");
+  assert.equal(ef.proximo?.beneficio.id, "b-003");
 });

@@ -39,3 +39,27 @@ export function beneficiosAlcancaveis(
 ): number {
   return beneficios.filter((b) => disponivel(b, publico) && b.custo <= saldo).length;
 }
+
+export type EfeitoDoPedido = {
+  saldoDepois: number;
+  // O benefício mais caro que o saldo ainda não alcançava e passa a alcançar.
+  alcanca: Beneficio | null;
+  // O próximo benefício depois do pedido (null se o saldo cobre todos).
+  proximo: ProximoBeneficio | null;
+};
+
+// O que uma estimativa de pontos muda: saldo, o que passa a caber nele e o que vem a seguir.
+export function efeitoDoPedido(
+  beneficios: Beneficio[],
+  publico: Publico,
+  saldo: number,
+  estimativa: number,
+): EfeitoDoPedido {
+  const saldoDepois = saldo + Math.max(0, estimativa);
+  let alcanca: Beneficio | null = null;
+  for (const b of beneficios) {
+    if (!disponivel(b, publico) || b.custo <= saldo || b.custo > saldoDepois) continue;
+    if (!alcanca || b.custo > alcanca.custo) alcanca = b;
+  }
+  return { saldoDepois, alcanca, proximo: proximoBeneficio(beneficios, publico, saldoDepois) };
+}

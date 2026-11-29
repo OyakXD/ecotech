@@ -438,3 +438,25 @@ h3 {
     animation: none !important;
   }
 }
+
+/* Pedir coleta: o hexágono com o glifo do material que sai da peça e cai na
+   sacola (criado em cidadao/voo-para-sacola.ts; a animação é feita por lá). */
+.voo-sacola {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  display: grid;
+  width: 40px;
+  height: 46px;
+  place-items: center;
+  background: var(--color-primary-strong);
+  color: var(--color-white);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  pointer-events: none;
+  will-change: transform;
+}
+.voo-sacola > svg {
+  width: 20px;
+  height: 20px;
+}
