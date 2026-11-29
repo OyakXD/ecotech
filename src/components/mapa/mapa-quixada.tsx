@@ -36,7 +36,9 @@ type Props = {
   calor?: { pontos: PontoCalor[]; maximo: number };
   onSelecionar?: (id: string) => void;
   rotulo: string;
-  altura?: "baixa" | "media" | "alta" | "cheia" | "preencher";
+  altura?: "baixa" | "media" | "alta" | "cheia" | "tela" | "preencher";
+  // Pixels do rodapé cobertos por uma gaveta: o enquadramento deixa os pontos acima dela.
+  reservaInferior?: number;
 };
 
 type Biblioteca = typeof import("maplibre-gl");
@@ -53,6 +55,8 @@ const ALTURAS = {
   media: "h-72 sm:h-80",
   alta: "h-96",
   cheia: "h-[44vh] min-h-64 max-h-[26rem]",
+  // Preenche o pai (a tela do catador, com a gaveta por cima).
+  tela: "h-full",
   // Ocupa a altura da linha da grade (painel da Prefeitura); no celular, 20rem.
   preencher: "h-80 lg:h-auto lg:min-h-[26rem] lg:flex-1",
 } as const;
@@ -116,6 +120,7 @@ export function MapaQuixada({
   onSelecionar,
   rotulo,
   altura = "media",
+  reservaInferior = 0,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const [mapa, setMapa] = useState<MapaMapLibre | null>(null);
@@ -130,10 +135,14 @@ export function MapaQuixada({
   const animacaoCatador = useRef<number | null>(null);
   const chaveRota = useRef<string | null>(null);
   const chaveEnquadramento = useRef<string | null>(null);
+  const reserva = useRef(reservaInferior);
 
   useEffect(() => {
     aoSelecionar.current = onSelecionar;
   }, [onSelecionar]);
+  useEffect(() => {
+    reserva.current = reservaInferior;
+  }, [reservaInferior]);
 
   // Cria e destrói o mapa. Com cacheComponents a tela escondida fica montada e
   // só os efeitos são desfeitos: este cleanup libera o WebGL, os marcadores e as
@@ -445,7 +454,7 @@ export function MapaQuixada({
     const limites = new lib.LngLatBounds();
     for (const p of pontos) limites.extend([p.lng, p.lat]);
     mapa.fitBounds(limites, {
-      padding: { top: 56, bottom: 48, left: 44, right: 56 },
+      padding: { top: 56, bottom: Math.max(48, reserva.current + 24), left: 44, right: 56 },
       maxZoom: 16,
       duration: reduzirMovimento() ? 0 : 700,
     });
@@ -454,7 +463,7 @@ export function MapaQuixada({
   return (
     <div
       className={`relative w-full overflow-hidden bg-mint-wash ${
-        altura === "cheia" ? "" : "rounded-lg border border-border-soft"
+        altura === "cheia" || altura === "tela" ? "" : "rounded-lg border border-border-soft"
       } ${ALTURAS[altura]}`}
     >
       <div ref={container} role="region" aria-label={rotulo} className="h-full w-full" />

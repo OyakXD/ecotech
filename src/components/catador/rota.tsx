@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MapaQuixada } from "@/components/mapa/mapa-quixada";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,17 +15,16 @@ import { ordenarRota } from "@/lib/route";
 import { minutosDoTrajeto, trajeto } from "@/lib/trajeto";
 import { novoId, obterEstado, useDispatch, useEstado } from "@/lib/store";
 import type { Pedido } from "@/lib/types";
-import {
-  descreverItens,
-  nomeDoSolicitante,
-} from "@/components/cidadao/compartilhado";
+import { descreverItens, nomeDoSolicitante } from "@/components/cidadao/compartilhado";
+import { Contador } from "@/components/ui/contador";
+import { Explosao } from "@/components/ui/explosao";
+import { GavetaSobreMapa } from "./gaveta-sobre-mapa";
 import { resumoDaRota, SemCatador, useCatador } from "./compartilhado";
 
 type Feedback = { ok: boolean; texto: string };
 
 export function Rota() {
   const estado = useEstado();
-  const uid = useId();
   const dispatch = useDispatch();
   const catador = useCatador();
   // Paradas concluídas nesta visita. A posição do catador vem do estado: a
@@ -52,15 +51,13 @@ export function Rota() {
     if (!feedback) return;
     const el = confirmacao.current;
     if (!el) return;
+    // O aviso mora no rodapé, que está sempre à vista: só leva o foco, sem rolar a tela.
     el.focus({ preventScroll: true });
-    el.scrollIntoView({ block: "center" });
   }, [feedback]);
 
   if (!catador) return <SemCatador />;
 
-  const aceitos = estado.pedidos.filter(
-    (p) => p.status === "aceito" && p.catadorId === catador.id,
-  );
+  const aceitos = estado.pedidos.filter((p) => p.status === "aceito" && p.catadorId === catador.id);
   const origem = catador.posicao;
   const rota = ordenarRota(
     origem,
@@ -109,38 +106,17 @@ export function Rota() {
 
   const totalPontos = concluidas.reduce((soma, c) => soma + c.pontos, 0);
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-bold text-graphite">Sua rota</h1>
-        <p className="mt-1 text-base text-text-muted">
-          {paradas.length > 0
-            ? "Siga a ordem numerada e marque cada parada como coletada. Mapa e distâncias de exemplo."
-            : concluidas.length > 0
+  if (paradas.length === 0) {
+    return (
+      <div className="flex flex-col gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-graphite">Sua rota</h1>
+          <p className="mt-1 text-base text-text-muted">
+            {concluidas.length > 0
               ? "Todas as paradas desta rota foram coletadas."
               : "As paradas que você aceitar aparecem aqui, na melhor ordem."}
-        </p>
-      </div>
-
-      {/* Região viva sempre montada: leitores de tela só anunciam texto que
-          entra depois de montada. */}
-      <div role="status" className="sr-only">
-        {feedback?.texto}
-      </div>
-      {feedback && (
-        <p
-          ref={confirmacao}
-          tabIndex={-1}
-          className={`flex scroll-mt-20 items-center gap-2 rounded-lg p-4 text-base font-semibold focus:outline-3 focus:outline-offset-2 focus:outline-tech-blue ${
-            feedback.ok ? "bg-mint-wash text-primary-strong" : "bg-danger/10 text-danger"
-          }`}
-        >
-          <Icon nome={feedback.ok ? "check" : "x"} />
-          {feedback.texto}
-        </p>
-      )}
-
-      {paradas.length === 0 ? (
+          </p>
+        </div>
         <Card>
           {concluidas.length > 0 ? (
             <EmptyState
@@ -168,114 +144,159 @@ export function Rota() {
             />
           )}
         </Card>
-      ) : (
-        <>
-          {/* Mapa de borda a borda, grudado sob o cabeçalho; as paradas sobem
-              sobre ele como uma gaveta. */}
-          <div className="sticky top-(--barra-topo) z-10 -mx-4">
-            <MapaQuixada
-              pedidos={paradas}
-              rota={{ origem, ordem: rota.ordem }}
-              posicaoCatador={catador.posicao}
-              altura="cheia"
-              rotulo={`Mapa da rota com ${paradas.length} ${
-                paradas.length === 1 ? "parada" : "paradas"
-              } numeradas`}
-            />
-          </div>
+      </div>
+    );
+  }
 
-          <section
-            aria-labelledby={`${uid}-paradas`}
-            className="relative z-20 -mx-4 -mt-9 flex flex-col gap-4 rounded-t-2xl bg-mint-surface px-4 pt-5 shadow-[0_-10px_28px_rgb(32_43_40/0.14)]"
-          >
-            <span aria-hidden="true" className="mx-auto -mt-2 h-1 w-10 rounded-full bg-border-soft" />
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h2 id={`${uid}-paradas`} className="text-xl font-semibold text-graphite">
-                Paradas
-              </h2>
-              <p className="text-base font-semibold text-graphite">
-                {resumoDaRota(paradas.length, percurso.distanciaM, minutos)}
-              </p>
+  const proximaParada = paradas[0];
+  const total = concluidas.length + paradas.length;
+  const perna = trajeto([origem, proximaParada.ponto], ROTAS);
+  const metrosPerna = Math.round(perna.distanciaM / 10) * 10;
+  const minutosPerna = Math.max(1, Math.round(perna.segundos / 60));
+
+  return (
+    <>
+      <h1 className="sr-only">Sua rota</h1>
+      <GavetaSobreMapa
+        mapa={(reserva) => (
+          <MapaQuixada
+            pedidos={paradas}
+            rota={{ origem, ordem: rota.ordem }}
+            posicaoCatador={catador.posicao}
+            altura="tela"
+            reservaInferior={reserva}
+            rotulo={`Mapa da rota com ${paradas.length} ${
+              paradas.length === 1 ? "parada" : "paradas"
+            } numeradas`}
+          />
+        )}
+        sobreOMapa={
+          <>
+            <Chip tom="neutro" icone="rota">
+              Parada {concluidas.length + 1} de {total}
+            </Chip>
+            <span className="relative inline-flex">
+              <Chip tom="ok" icone="trofeu">
+                <Contador valor={totalPontos} formatar={(n) => `${numero(n)} pts distribuídos`} />
+              </Chip>
+              <span className="absolute left-6 top-1/2">
+                <Explosao disparo={concluidas.length} />
+              </span>
+            </span>
+          </>
+        }
+        titulo="Paradas"
+        resumo={
+          <p className="text-base font-semibold text-graphite">
+            {resumoDaRota(paradas.length, percurso.distanciaM, minutos)}
+          </p>
+        }
+        rodape={
+          <div className="flex flex-col gap-3 px-4 py-3">
+            {/* Região viva sempre montada: leitores de tela só anunciam texto que
+                entra depois de montada. */}
+            <div role="status" className="sr-only">
+              {feedback?.texto}
             </div>
-            <ol className="flex flex-col">
-              {paradas.map((pedido, i) => {
-                const pts = pontosDoPedido(
-                  pedido.itens,
-                  estado.materiais,
-                  estado.destaque,
-                );
-                const proxima = i === 0;
-                const ultima = i === paradas.length - 1;
-                return (
-                  <Revelar as="li" key={pedido.id} indice={i} className="relative flex gap-3 pb-4">
-                    {!ultima && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute bottom-0 left-4 top-9 w-0.5 -translate-x-1/2 rounded-full bg-border-soft"
-                      />
-                    )}
-                    <span
-                      aria-hidden="true"
-                      className={`relative inline-flex size-8 shrink-0 items-center justify-center rounded-full text-base font-bold text-white ${
-                        proxima ? "pulso-selo bg-tech-blue" : "bg-tech-blue/80"
-                      }`}
-                    >
-                      {i + 1}
+            {feedback && (
+              <p
+                ref={confirmacao}
+                tabIndex={-1}
+                className={`flex items-center gap-2 rounded-lg p-3 text-base font-semibold focus:outline-3 focus:outline-offset-2 focus:outline-tech-blue ${
+                  feedback.ok ? "bg-mint-wash text-primary-strong" : "bg-danger/10 text-danger"
+                }`}
+              >
+                <Icon nome={feedback.ok ? "check" : "x"} />
+                {feedback.texto}
+              </p>
+            )}
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-text-muted">
+                  Próxima parada · ~{numero(metrosPerna)} m, ~{numero(minutosPerna)} min
+                </p>
+                <p className="truncate text-base font-semibold text-graphite">
+                  {proximaParada.endereco}
+                </p>
+              </div>
+              <Button
+                variante="primario"
+                className="shrink-0"
+                aria-label={`Coletado: parada ${concluidas.length + 1}, ${proximaParada.endereco}`}
+                onClick={() => coletar(proximaParada)}
+              >
+                <Icon nome="check" />
+                Coletado
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <ol className="flex flex-col">
+          {paradas.map((pedido, i) => {
+            const pts = pontosDoPedido(pedido.itens, estado.materiais, estado.destaque);
+            const proxima = i === 0;
+            const ultima = i === paradas.length - 1;
+            return (
+              <Revelar as="li" key={pedido.id} indice={i} className="relative flex gap-3 pb-4">
+                {!ultima && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-0 left-4 top-9 w-0.5 -translate-x-1/2 rounded-full bg-border-soft"
+                  />
+                )}
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex size-8 shrink-0 items-center justify-center rounded-full text-base font-bold text-white ${
+                    proxima ? "pulso-selo bg-tech-blue" : "bg-tech-blue/80"
+                  }`}
+                >
+                  {i + 1}
+                </span>
+                <div
+                  className={`flex min-w-0 flex-1 flex-col gap-2 rounded-lg ${
+                    proxima ? "border border-border-soft bg-white p-4 shadow-card" : "pt-1"
+                  }`}
+                >
+                  <h3 className="text-lg font-semibold text-graphite">
+                    <span className="sr-only">Parada {i + 1}: </span>
+                    {pedido.endereco}
+                  </h3>
+                  <p className="text-sm text-text-muted">
+                    {pedido.bairro}. {nomeDoSolicitante(estado, pedido)}
+                  </p>
+                  <p className="flex items-center gap-2 text-base text-graphite">
+                    <span aria-hidden="true" className="flex gap-1 text-primary-strong">
+                      {pedido.itens.map((it) => (
+                        <Icon
+                          key={it.materialId}
+                          nome={ICONE_DO_MATERIAL[it.materialId]}
+                          tamanho="sm"
+                        />
+                      ))}
                     </span>
-                    <div
-                      className={`flex min-w-0 flex-1 flex-col gap-2 rounded-lg ${
-                        proxima ? "border border-border-soft bg-white p-4 shadow-card" : "pt-1"
-                      }`}
-                    >
-                      <h3 className="text-lg font-semibold text-graphite">
-                        <span className="sr-only">Parada {i + 1}: </span>
-                        {pedido.endereco}
-                      </h3>
-                      <p className="text-sm text-text-muted">
-                        {pedido.bairro}. {nomeDoSolicitante(estado, pedido)}
-                      </p>
-                      <p className="flex items-center gap-2 text-base text-graphite">
-                        <span aria-hidden="true" className="flex gap-1 text-primary-strong">
-                          {pedido.itens.map((it) => (
-                            <Icon key={it.materialId} nome={ICONE_DO_MATERIAL[it.materialId]} tamanho="sm" />
-                          ))}
-                        </span>
-                        {descreverItens(estado, pedido)}
-                      </p>
-                      <p className="text-sm text-text-muted">Retirada: {pedido.janela}</p>
-                      <p className="flex flex-wrap gap-2">
-                        <Chip tom="ok" icone="trofeu">
-                          cerca de {numero(pts)} pts
-                        </Chip>
-                        {proxima && (
-                          <Chip tom="ok" icone="caminhao">
-                            Próxima parada
-                          </Chip>
-                        )}
-                      </p>
-                      {proxima ? (
-                        <Button
-                          variante="primario"
-                          fullWidth
-                          aria-label={`Coletado: parada ${i + 1}, ${pedido.endereco}`}
-                          onClick={() => coletar(pedido)}
-                        >
-                          <Icon nome="check" />
-                          Coletado
-                        </Button>
-                      ) : (
-                        <p className="text-sm font-medium text-text-muted">
-                          Depois da parada {i}
-                        </p>
-                      )}
-                    </div>
-                  </Revelar>
-                );
-              })}
-            </ol>
-          </section>
-        </>
-      )}
-    </div>
+                    {descreverItens(estado, pedido)}
+                  </p>
+                  <p className="text-sm text-text-muted">Retirada: {pedido.janela}</p>
+                  <p className="flex flex-wrap gap-2">
+                    <Chip tom="ok" icone="trofeu">
+                      cerca de {numero(pts)} pts
+                    </Chip>
+                    {proxima && (
+                      <Chip tom="ok" icone="caminhao">
+                        Próxima parada
+                      </Chip>
+                    )}
+                  </p>
+                  {!proxima && (
+                    <p className="text-sm font-medium text-text-muted">Depois da parada {i}</p>
+                  )}
+                </div>
+              </Revelar>
+            );
+          })}
+        </ol>
+      </GavetaSobreMapa>
+    </>
   );
 }

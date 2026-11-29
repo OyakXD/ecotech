@@ -16,7 +16,7 @@ const FOCO =
 const LARGURA: Record<Perfil, string> = {
   cidadao: "mx-auto max-w-md lg:max-w-5xl",
   comerciante: "mx-auto max-w-md lg:max-w-5xl",
-  catador: "mx-auto max-w-md lg:max-w-2xl",
+  catador: "mx-auto max-w-md lg:max-w-none",
   prefeitura: "",
 };
 
