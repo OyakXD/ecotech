@@ -84,7 +84,7 @@ Faixa grafite/verde escuro com logo horizontal `on-dark`, assinatura "Pequenas a
 
 ## 9. Recompensas, Perfil, Parceiros [PROPOSTA]
 
-- **Recompensas:** cartão de saldo no topo; grade de benefícios (parceiro, descrição, custo em pontos, "Resgatar"); estado "pontos insuficientes" mostra quanto falta, sem culpa.
+- **Recompensas:** cartão de saldo no topo; grade de benefícios (ilustração do presente, marca do parceiro, descrição, custo em pontos, progresso até o custo, "Resgatar"); estado "pontos insuficientes" mostra quanto falta, sem culpa.
 - **Perfil do cidadão:** avatar, nível/selo hexagonal (se houver gamificação, D-04), histórico de descartes.
 - **Área do parceiro:** validação de entregas e extrato. Fluxo **[ABERTO]**.
 

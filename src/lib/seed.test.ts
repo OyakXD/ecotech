@@ -5,7 +5,7 @@ import pontosGeo from "../data/pontos-geo.json" with { type: "json" };
 import rotasJson from "../data/rotas.json" with { type: "json" };
 import { parseEstado, pontosDoPedido } from "./coleta.ts";
 import { chavePonto } from "./trajeto.ts";
-import type { Ponto, Rotas } from "./types.ts";
+import { CATEGORIAS_BENEFICIO, type Ponto, type Rotas } from "./types.ts";
 
 const e = ESTADO_INICIAL;
 const rotas = rotasJson as unknown as Rotas;
@@ -152,6 +152,15 @@ test("todo benefício tem público válido e há ao menos um ativo de cada públ
     assert.ok(
       e.beneficios.some((b) => b.publico === publico && b.ativo),
       `nenhum benefício ativo de ${publico}`,
+    );
+  }
+});
+
+test("todo benefício do seed tem uma categoria de ilustração conhecida", () => {
+  for (const b of e.beneficios) {
+    assert.ok(
+      b.categoria !== undefined && CATEGORIAS_BENEFICIO.includes(b.categoria),
+      `${b.id}: categoria ${String(b.categoria)}`,
     );
   }
 });

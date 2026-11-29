@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import * as m from "motion/react-m";
+import { Monolitos } from "@/components/brand/monolitos";
+import { IlustracaoBeneficio } from "@/components/recompensas/ilustracao-beneficio";
+import { MarcaParceiro } from "@/components/recompensas/marca-parceiro";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
@@ -25,7 +29,7 @@ function codigoDoResgate(id: string): string {
 // guarda em ref, não estado: nunca deixa os botões presos.
 const TRAVA_MS = 800;
 
-type Resultado = { ok: boolean; id: string; codigo: string };
+type Resultado = { ok: boolean; id: string; codigo: string; beneficioId: string };
 
 export function Recompensas({ perfil }: { perfil: PerfilMovel }) {
   const estado = useEstado();
@@ -87,7 +91,7 @@ export function Recompensas({ perfil }: { perfil: PerfilMovel }) {
     // desativado em outra aba, e a tela só resgata itens do próprio público.
     const alvo = obterEstado().beneficios.find((b) => b.id === beneficioId);
     if (!alvo || !alvo.ativo || alvo.publico !== solicitante.tipo) {
-      setResultado({ ok: false, id: "", codigo: "" });
+      setResultado({ ok: false, id: "", codigo: "", beneficioId });
       return;
     }
     const id = novoId("r");
@@ -103,7 +107,7 @@ export function Recompensas({ perfil }: { perfil: PerfilMovel }) {
     // O reducer pode recusar (estoque ou saldo mudaram em outra aba): confere
     // de novo no estado fresco.
     const feito = obterEstado().resgates.some((r) => r.id === id);
-    setResultado({ ok: feito, id, codigo });
+    setResultado({ ok: feito, id, codigo, beneficioId });
   }
 
   // Se os dados de exemplo foram reiniciados, o cupom do aviso não existe mais.
@@ -171,7 +175,7 @@ export function Recompensas({ perfil }: { perfil: PerfilMovel }) {
               : "Benefícios e pontos de exemplo."}
           </p>
           <ul className="grid gap-4 sm:grid-cols-2">
-            {beneficios.map((b) => {
+            {beneficios.map((b, indice) => {
               const falta = b.custo - solicitante.saldo;
               const esgotado = b.estoque <= 0;
               const semSaldo = falta > 0;
@@ -182,17 +186,42 @@ export function Recompensas({ perfil }: { perfil: PerfilMovel }) {
                 : semSaldo
                   ? `Faltam ${numero(falta)} pts. Cada coleta aproxima você.`
                   : null;
+              const progresso = Math.min(100, Math.round((solicitante.saldo / b.custo) * 100));
+              // O item acabou de ser resgatado: a ilustração dá um pulo de comemoração.
+              const celebra = Boolean(aviso?.ok && aviso.beneficioId === b.id);
               return (
-                <li key={b.id}>
-                  <Card className="flex h-full flex-col gap-3">
+                <li
+                  key={b.id}
+                  className="revelar flex flex-col overflow-hidden rounded-lg border border-border-soft bg-white shadow-card"
+                  style={{ "--i": Math.min(indice, 6) } as CSSProperties}
+                >
+                  <div className="relative">
+                    <div className="relative flex h-36 items-center justify-center overflow-hidden bg-mint-wash">
+                      <Monolitos className="absolute inset-x-0 bottom-0 h-14 text-primary opacity-15" />
+                      <m.div
+                        key={celebra ? aviso?.id : "parado"}
+                        animate={celebra ? { scale: [1, 1.16, 0.97, 1], rotate: [0, -5, 2, 0] } : undefined}
+                        transition={{ duration: 0.7, ease: [0.2, 0.7, 0.2, 1] }}
+                        className="relative"
+                      >
+                        <IlustracaoBeneficio
+                          categoria={b.categoria}
+                          className={`h-32 w-auto ${esgotado ? "opacity-60 saturate-50" : ""}`}
+                        />
+                      </m.div>
+                    </div>
+                    <MarcaParceiro
+                      nome={b.comercio}
+                      className="absolute -bottom-5 left-4 size-12 drop-shadow-sm"
+                    />
+                  </div>
+                  <div className="flex flex-1 flex-col gap-3 p-4 pt-8">
                     <div>
                       <p className="text-sm text-text-muted">{b.comercio}</p>
-                      <h3 className="text-lg font-semibold text-graphite">
-                        {b.titulo}
-                      </h3>
+                      <h3 className="text-lg font-semibold text-graphite">{b.titulo}</h3>
                     </div>
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base">
-                      <span className="font-bold tabular-nums text-primary-strong">
+                      <span className="text-xl font-extrabold tabular-nums text-primary-strong">
                         {numero(b.custo)} pts
                       </span>
                       {esgotado ? (
@@ -207,6 +236,22 @@ export function Recompensas({ perfil }: { perfil: PerfilMovel }) {
                         </span>
                       )}
                     </p>
+                    {!esgotado && (
+                      <div
+                        role="progressbar"
+                        aria-label={`Seus pontos para ${b.titulo}`}
+                        aria-valuemin={0}
+                        aria-valuemax={b.custo}
+                        aria-valuenow={Math.min(solicitante.saldo, b.custo)}
+                        aria-valuetext={`${numero(Math.min(solicitante.saldo, b.custo))} de ${numero(b.custo)} pontos`}
+                        className="h-2 overflow-hidden rounded-full bg-mint-wash"
+                      >
+                        <div
+                          className="barra-cresce h-full rounded-full bg-primary"
+                          style={{ width: `${progresso}%` }}
+                        />
+                      </div>
+                    )}
                     <div className="mt-auto flex flex-col gap-2">
                       <Button
                         variante="primario"
@@ -223,7 +268,7 @@ export function Recompensas({ perfil }: { perfil: PerfilMovel }) {
                         </p>
                       )}
                     </div>
-                  </Card>
+                  </div>
                 </li>
               );
             })}
@@ -259,6 +304,7 @@ export function Recompensas({ perfil }: { perfil: PerfilMovel }) {
                   <div className="ticket relative flex overflow-hidden rounded-lg border border-border-soft bg-white shadow-card">
                     <span aria-hidden="true" className="ticket__entalhe -top-[9px]" />
                     <span aria-hidden="true" className="ticket__entalhe -bottom-[9px]" />
+                    {b && <MarcaParceiro nome={b.comercio} className="my-auto ml-4 size-12 shrink-0" />}
                     <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
                       <p className="text-sm text-text-muted">
                         {b?.comercio ??

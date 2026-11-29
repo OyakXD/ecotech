@@ -354,6 +354,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-001",
       publico: "cidadao",
+      categoria: "mercado",
       comercio: "Mercado Bom Preço",
       titulo: "R$ 10 de desconto em compras acima de R$ 60",
       custo: 80,
@@ -363,6 +364,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-002",
       publico: "cidadao",
+      categoria: "refeicao",
       comercio: "Restaurante Sabor do Sertão",
       titulo: "Prato feito para uma pessoa",
       custo: 120,
@@ -372,6 +374,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-003",
       publico: "cidadao",
+      categoria: "roupa",
       comercio: "Boutique Linha Fina",
       titulo: "R$ 30 de desconto em roupas",
       custo: 200,
@@ -381,6 +384,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-004",
       publico: "cidadao",
+      categoria: "papelaria",
       comercio: "Papelaria Rabisco",
       titulo: "Caderno de 80 folhas",
       custo: 60,
@@ -390,6 +394,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-005",
       publico: "cidadao",
+      categoria: "cinema",
       comercio: "Cine Praça Central",
       titulo: "Ingresso de cinema",
       custo: 100,
@@ -399,6 +404,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-006",
       publico: "cidadao",
+      categoria: "transporte",
       comercio: "Passe Vai e Volta",
       titulo: "Crédito de R$ 10 para transporte",
       custo: 90,
@@ -408,6 +414,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-007",
       publico: "cidadao",
+      categoria: "academia",
       comercio: "Academia Corpo em Movimento",
       titulo: "Semana experimental com aulas livres",
       custo: 150,
@@ -417,6 +424,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-008",
       publico: "cidadao",
+      categoria: "plantas",
       comercio: "Viveiro Folha Nova",
       titulo: "Kit de jardinagem com 3 mudas",
       custo: 140,
@@ -426,6 +434,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-009",
       publico: "cidadao",
+      categoria: "vale",
       comercio: "Galeria Centro Vivo",
       titulo: "Vale-compras de R$ 50",
       custo: 200,
@@ -436,6 +445,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-101",
       publico: "comerciante",
+      categoria: "publicidade",
       comercio: "Prefeitura de Quixadá",
       titulo: "Publicidade em campanhas municipais",
       custo: 300,
@@ -445,6 +455,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-102",
       publico: "comerciante",
+      categoria: "certificado",
       comercio: "Prefeitura de Quixadá",
       titulo: "Certificado de Comércio Sustentável",
       custo: 200,
@@ -454,6 +465,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-103",
       publico: "comerciante",
+      categoria: "selo",
       comercio: "Prefeitura de Quixadá",
       titulo: "Selo de estabelecimento parceiro",
       custo: 120,
@@ -463,6 +475,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-104",
       publico: "comerciante",
+      categoria: "cupons",
       comercio: "Prefeitura de Quixadá",
       titulo: "Cupons promocionais para atrair clientes",
       custo: 80,
@@ -472,6 +485,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-105",
       publico: "comerciante",
+      categoria: "ranking",
       comercio: "Prefeitura de Quixadá",
       titulo: "Destaque no ranking de comerciantes",
       custo: 150,
@@ -481,6 +495,7 @@ export const ESTADO_INICIAL: Estado = {
     {
       id: "b-106",
       publico: "comerciante",
+      categoria: "taxa",
       comercio: "Prefeitura de Quixadá",
       titulo: "Redução de taxa municipal (condições a definir)",
       custo: 400,

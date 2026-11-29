@@ -72,9 +72,32 @@ export type Catador = {
 // Quem pode resgatar: bate com Solicitante.tipo.
 export type Publico = "cidadao" | "comerciante";
 
+// Ilustração do presente na tela de recompensas. "presente" é o genérico, para
+// benefícios criados sem categoria.
+export const CATEGORIAS_BENEFICIO = [
+  "mercado",
+  "refeicao",
+  "roupa",
+  "papelaria",
+  "cinema",
+  "transporte",
+  "academia",
+  "plantas",
+  "vale",
+  "publicidade",
+  "certificado",
+  "selo",
+  "cupons",
+  "ranking",
+  "taxa",
+  "presente",
+] as const;
+export type CategoriaBeneficio = (typeof CATEGORIAS_BENEFICIO)[number];
+
 export type Beneficio = {
   id: string;
   publico: Publico;
+  categoria?: CategoriaBeneficio;
   comercio: string;
   titulo: string;
   custo: number;
