@@ -14,10 +14,14 @@ type EmptyStateProps = {
 export function EmptyState({ icone, titulo, texto, acao }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-      <div className="silhueta-suave relative h-24 w-48 overflow-hidden" aria-hidden="true">
-        <Monolitos className="absolute inset-x-0 bottom-0 h-20 text-primary-soft" />
-        <span className="absolute left-1/2 top-1 -translate-x-1/2 text-primary-strong">
-          <Icon nome={icone} tamanho="xl" />
+      <div className="relative h-28 w-48" aria-hidden="true">
+        <div className="silhueta-suave absolute inset-0 overflow-hidden">
+          <Monolitos subir className="absolute inset-x-0 bottom-0 h-20 text-primary-soft" />
+        </div>
+        <span className="revelar absolute left-1/2 top-0 -translate-x-1/2 drop-shadow-sm">
+          <span className="grid size-14 place-items-center bg-mint-wash text-primary-strong [clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_25%)]">
+            <Icon nome={icone} tamanho="xl" />
+          </span>
         </span>
       </div>
       <h2 className="text-xl font-semibold text-graphite">{titulo}</h2>

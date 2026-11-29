@@ -77,6 +77,8 @@ h3 {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    /* Sem atraso: o estado final aparece na hora (as entradas em sequência usam atraso). */
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
@@ -459,4 +461,57 @@ h3 {
 .voo-sacola > svg {
   width: 20px;
   height: 20px;
+}
+
+/* Entrada: as palavras da assinatura sobem uma a uma. */
+.palavra-sobe {
+  display: inline-block;
+  animation: palavra-sobe 760ms var(--ease-eco) backwards;
+  animation-delay: calc(var(--i, 0) * 110ms + 120ms);
+}
+@keyframes palavra-sobe {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em);
+  }
+}
+
+/* Os monólitos sobem da planície: o chão primeiro e depois as cúpulas, as de
+   trás por último. Só o `from` é dado: o fim é o desenho (e a opacidade) normal. */
+.monolitos-sobem path {
+  transform-box: fill-box;
+  animation: cupula-sobe 1000ms var(--ease-eco) backwards;
+}
+.monolitos-sobem path:nth-child(5) {
+  animation-delay: 0ms;
+}
+.monolitos-sobem path:nth-child(2),
+.monolitos-sobem path:nth-child(3) {
+  animation-delay: 160ms;
+}
+.monolitos-sobem path:nth-child(1),
+.monolitos-sobem path:nth-child(4) {
+  animation-delay: 300ms;
+}
+@keyframes cupula-sobe {
+  from {
+    opacity: 0;
+    transform: translateY(46px);
+  }
+}
+
+/* 404: a rota se desenha e para antes de chegar ao pino. */
+.rota-quebrada {
+  stroke-dasharray: 1;
+  animation: rota-desenha 1400ms var(--ease-eco) 300ms backwards;
+}
+@keyframes rota-desenha {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.pino-404 {
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+  animation: pino-cai 700ms var(--ease-eco) 1500ms backwards;
 }

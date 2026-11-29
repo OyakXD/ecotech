@@ -96,7 +96,7 @@ Estrutura comum (`AppShell`): barra única de 56px com logo, etiqueta "Exemplo" 
 
 ### Entrada `/`
 
-Logo vertical, assinatura e quatro cartões de perfil (Cidadão, Comerciante, Catador, Prefeitura), cada um um link para a raiz do perfil. Duas colunas em `lg`.
+Abertura de Quixadá numa tela só: logo horizontal, a assinatura (as palavras sobem uma a uma) e a frase do produto à esquerda; à direita, os quatro painéis de perfil (Cidadão alto à esquerda, Catador e Comerciante empilhados, Prefeitura embaixo, a largura toda), cada um um link para a raiz do perfil com uma prévia viva dos dados de exemplo. A silhueta dos monólitos sobe atrás de tudo (o chão primeiro, depois as cúpulas). No celular os painéis vêm logo abaixo do texto, com o do cidadão inteiro na primeira dobra. A faixa "Protótipo com dados de exemplo" fica no topo, já que a entrada não tem a casca do app.
 
 ### Cidadão (`/cidadao`)
 
@@ -155,5 +155,6 @@ Ver [`workflow.md`](../process/workflow.md) §6 (definição de pronto de UI).
 - **Cidadão**: saldo vivo (contador, "+N pts" e explosão ao creditar), "Suas coletas" com mapa de acompanhamento e linha do tempo, peças de material com glifo, confirmação com o visto que se desenha, cupom como ticket.
 - **Catador**: mapa de borda a borda e lista como gaveta; pedidos com glifos dos materiais e seleção com resposta tátil; paradas da rota como linha do tempo com a próxima em destaque.
 - **Prefeitura**: faixa de indicadores, mapa da cidade com ranking de pedidos por bairro, gráfico com barras que crescem, rodízio com glifos, multiplicador grande e calendário como linha do tempo.
-- **Vazios e 404**: silhueta dos monólitos com o ícone do assunto pousado nela.
+- **Vazios**: a silhueta dos monólitos sobe sob um hexágono com o ícone do assunto, que entra com um leve deslize.
+- **404**: sem cartão; a rota azul se desenha e para antes de chegar ao pino, e o pino cai ("esse caminho não leva a lugar nenhum"); os monólitos sobem na base da tela.
 - **Cabeçalho**: a faixa "Protótipo com dados de exemplo" ficou fina (uma linha, `text-xs`) e continua em todas as telas.

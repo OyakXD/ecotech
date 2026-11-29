@@ -33,12 +33,12 @@ export function Apresentacao() {
   const destaque = estado.materiais.find((m) => m.id === estado.destaque.materialId);
 
   return (
-    <ul className="grid gap-4 lg:grid-cols-5">
-      <Revelar as="li" indice={0} className="lg:col-span-3">
+    <ul className="grid gap-4 lg:grid-cols-2">
+      <Revelar as="li" indice={0} className="lg:row-span-2">
         <Painel
           href={PERFIS.cidadao.raiz}
           nome="Cidadão"
-          className="min-h-56 bg-reward text-white shadow-raised"
+          className="min-h-52 bg-reward text-white shadow-raised"
           seta="text-primary-soft"
           fundo={<Monolitos className="absolute inset-x-0 bottom-0 h-28 text-primary-soft opacity-30" />}
         >
@@ -53,7 +53,7 @@ export function Apresentacao() {
         </Painel>
       </Revelar>
 
-      <Revelar as="li" indice={1} className="lg:col-span-2">
+      <Revelar as="li" indice={1}>
         <Painel href={PERFIS.catador.raiz} nome="Catador" className="min-h-56 border border-border-soft bg-white shadow-card" seta="text-primary-strong">
           <svg viewBox="0 0 140 56" aria-hidden="true" focusable="false" className="absolute right-4 top-5 h-14 w-36">
             <path d="M6 44C28 44 30 18 56 20S88 46 112 26" fill="none" strokeWidth="4" strokeLinecap="round" className="stroke-tech-blue" />
@@ -76,7 +76,7 @@ export function Apresentacao() {
         </Painel>
       </Revelar>
 
-      <Revelar as="li" indice={2} className="lg:col-span-2">
+      <Revelar as="li" indice={2}>
         <Painel href={PERFIS.comerciante.raiz} nome="Comerciante" className="min-h-48 bg-mint-wash" seta="text-primary-strong">
           <p className="max-w-56 text-base text-graphite">Marque o material do comércio e conquiste benefícios da Prefeitura.</p>
           <p className="mt-auto flex items-center gap-2 pt-5 text-base font-semibold text-primary-strong">
@@ -86,7 +86,7 @@ export function Apresentacao() {
         </Painel>
       </Revelar>
 
-      <Revelar as="li" indice={3} className="lg:col-span-3">
+      <Revelar as="li" indice={3} className="lg:col-span-2">
         <Painel href={PERFIS.prefeitura.raiz} nome="Prefeitura" className="min-h-48 border border-border-soft bg-white shadow-card" seta="text-primary-strong">
           <div aria-hidden="true" className="absolute bottom-5 right-5 flex h-14 items-end gap-1.5">
             {[18, 26, 22, 34, 30, 46].map((h, i) => (

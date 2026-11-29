@@ -19,14 +19,22 @@ function Cupulas() {
   );
 }
 
-export function Monolitos({ className = "" }: { className?: string }) {
+// `subir`: na entrada as cúpulas sobem da planície, uma a uma (CSS, ver
+// .monolitos-sobem em globals.css). Sem movimento reduzido a silhueta já aparece inteira.
+export function Monolitos({
+  className = "",
+  subir = false,
+}: {
+  className?: string;
+  subir?: boolean;
+}) {
   return (
     <svg
       viewBox="0 0 1200 150"
       preserveAspectRatio="xMidYMax slice"
       aria-hidden="true"
       focusable="false"
-      className={`pointer-events-none block w-full ${className}`}
+      className={`pointer-events-none block w-full ${subir ? "monolitos-sobem" : ""} ${className}`}
     >
       <g fill="currentColor" transform="translate(0 30)">
         <Cupulas />

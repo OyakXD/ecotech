@@ -102,7 +102,7 @@ SVG inline próprio, grade 24×24, traço 1,75, pontas arredondadas, `currentCol
 - **`Button` / `ButtonLink`** (`ui/button.tsx`): variantes `primario`, `secundario`, `terciario`; props `fullWidth` e `grande` (ver "Botão"). Desabilitado usa `bg-mint-wash text-text-muted`.
 - **`Card`** (`ui/card.tsx`): receita de "Cartão"; `as` troca o elemento (`section`, `li`, `Link`) e repassa `id`, `href`, `aria-*`.
 - **`Chip`** (`ui/chip.tsx`): `tom` `ok | aviso | erro | neutro`, `icone` opcional; sempre com texto.
-- **`EmptyState`** (`ui/empty-state.tsx`): ícone, título, frase e ação opcional.
+- **`EmptyState`** (`ui/empty-state.tsx`): ícone num hexágono sobre a silhueta dos monólitos (que sobem na entrada), título, frase e ação opcional.
 - **`Campo`** (`ui/campo.tsx`): rótulo visível, `type` texto ou data, multilinha, erro com ícone ligado por `aria-describedby`. Recebe um `id` que deve vir de `useId()`.
 - **`Logo`** (`brand/logo.tsx`): `variante`, `fundo`, `altura` e `eager` (carrega já, sem esperar a rolagem; só no logo acima da dobra). Usa `next/image` com `loading="eager"`, não `priority` (obsoleta no Next 16).
 - **`EtiquetaExemplo`** (`ui/etiqueta-exemplo.tsx`): chip "Exemplo" na barra do app (só o ícone abaixo de 380px; o texto "protótipo com dados de exemplo" segue para leitores de tela e no menu de perfil). **`AvisoExemplo`** (`ui/aviso-exemplo.tsx`): faixa "Protótipo com dados de exemplo", hoje só na tela de entrada (`/`), que não tem a casca.
