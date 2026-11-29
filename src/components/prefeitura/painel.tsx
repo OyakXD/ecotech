@@ -11,12 +11,10 @@ import { Icon, type IconeNome } from "@/components/ui/icon";
 import { MapaQuixada } from "@/components/mapa/mapa-quixada";
 import { BAIRROS, COLETAS_POR_SEMANA } from "@/data/seed";
 import { dataBR, formatarEm, numero } from "@/lib/format";
+import { variacaoSemanal } from "@/lib/semana";
 import { useEstado } from "@/lib/store";
 import type { Estado, Pedido, StatusPedido } from "@/lib/types";
-import {
-  descreverItens,
-  nomeDoSolicitante,
-} from "@/components/cidadao/compartilhado";
+import { descreverItens, nomeDoSolicitante } from "@/components/cidadao/compartilhado";
 import { Tabela, type Coluna } from "./tabela";
 
 const STATUS: Record<StatusPedido, { rotulo: string; tom: TomChip; icone: IconeNome }> = {
@@ -44,6 +42,11 @@ function indicadores(estado: Estado) {
     cupons: estado.resgates.filter((r) => r.status === "emitido").length,
     solicitacoes: estado.resgates.filter((r) => r.status === "solicitado").length,
     aguardando: estado.pedidos.filter((p) => p.status === "aguardando").length,
+    // Pedidos que valem para o comparativo: os cancelados ficam de fora.
+    pedidos: estado.pedidos.filter((p) => p.status !== "cancelado").length,
+    bairrosAguardando: new Set(
+      estado.pedidos.filter((p) => p.status === "aguardando").map((p) => p.bairro),
+    ).size,
   };
 }
 
@@ -65,7 +68,11 @@ function Indicador({
   return (
     <li className={`flex flex-col gap-1 bg-white p-5 ${className}`}>
       <p className="text-sm font-medium text-text-muted">{rotulo}</p>
-      <Contador valor={valor} formatar={formatar} className="text-4xl font-extrabold leading-none text-graphite" />
+      <Contador
+        valor={valor}
+        formatar={formatar}
+        className="text-4xl font-extrabold leading-none text-graphite"
+      />
       {detalhe && <p className="mt-1 text-sm text-text-muted">{detalhe}</p>}
     </li>
   );
@@ -93,7 +100,7 @@ function GraficoColetas() {
       viewBox={`0 0 ${largura} ${altura}`}
       role="img"
       aria-label={resumo}
-      className="h-auto w-full max-w-lg"
+      className="h-auto w-full max-w-xl"
     >
       {grades.map((g) => (
         <g key={g}>
@@ -105,7 +112,13 @@ function GraficoColetas() {
             strokeWidth={1}
             className="stroke-border-soft"
           />
-          <text x={esquerda - 6} y={y(g) + 4} textAnchor="end" fontSize={11} className="fill-text-muted">
+          <text
+            x={esquerda - 6}
+            y={y(g) + 4}
+            textAnchor="end"
+            fontSize={11}
+            className="fill-text-muted"
+          >
             {g}
           </text>
         </g>
@@ -117,7 +130,7 @@ function GraficoColetas() {
           <g key={s.semana}>
             <rect
               style={{ "--i": i } as React.CSSProperties}
-              className="cresce-y fill-primary"
+              className={`cresce-y ${i === COLETAS_POR_SEMANA.length - 1 ? "fill-primary-strong" : "fill-primary"}`}
               x={x}
               y={y(s.coletas)}
               width={larguraBarra}
@@ -134,7 +147,13 @@ function GraficoColetas() {
             >
               {s.coletas}
             </text>
-            <text x={centro} y={base + 16} textAnchor="middle" fontSize={11} className="fill-text-muted">
+            <text
+              x={centro}
+              y={base + 16}
+              textAnchor="middle"
+              fontSize={11}
+              className="fill-text-muted"
+            >
               {s.semana}
             </text>
           </g>
@@ -149,15 +168,7 @@ const COLUNAS_SEMANA: Coluna<(typeof COLETAS_POR_SEMANA)[number]>[] = [
   { id: "coletas", rotulo: "Coletas", numerica: true, celula: (s) => numero(s.coletas) },
 ];
 
-function Secao({
-  id,
-  titulo,
-  children,
-}: {
-  id: string;
-  titulo: string;
-  children: ReactNode;
-}) {
+function Secao({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <h2 id={id} className="text-xl font-semibold text-graphite">
@@ -196,6 +207,7 @@ export function Painel() {
     },
     { id: "em", rotulo: "Pedido em", celula: (p) => formatarEm(p.criadoEm) },
   ];
+  const variacao = variacaoSemanal(COLETAS_POR_SEMANA);
   const ranking = BAIRROS.map((b) => {
     const deles = estado.pedidos.filter((p) => p.bairro === b.nome && p.status !== "cancelado");
     const conta = (st: StatusPedido) => deles.filter((p) => p.status === st).length;
@@ -228,14 +240,26 @@ export function Painel() {
           Indicadores
         </h2>
         <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border-soft bg-border-soft shadow-card lg:grid-cols-5">
-          <Indicador rotulo="Coletas concluídas" valor={k.coletas} />
+          <Indicador
+            rotulo="Coletas concluídas"
+            valor={k.coletas}
+            detalhe={`de ${numero(k.pedidos)} ${k.pedidos === 1 ? "pedido" : "pedidos"}, sem os cancelados`}
+          />
           <Indicador
             rotulo="Material coletado"
             valor={k.total.kg}
             formatar={(n) => `${numero(n)} kg`}
             detalhe={extras.length > 0 ? `Mais ${extras.join(" e ")}` : undefined}
           />
-          <Indicador rotulo="Pontos distribuídos" valor={k.pontos} />
+          <Indicador
+            rotulo="Pontos distribuídos"
+            valor={k.pontos}
+            detalhe={
+              k.coletas > 0
+                ? `Cerca de ${numero(Math.round(k.pontos / k.coletas))} pts por coleta`
+                : undefined
+            }
+          />
           <Indicador
             rotulo="Cupons resgatados"
             valor={k.cupons}
@@ -245,7 +269,16 @@ export function Painel() {
                 : `${numero(k.solicitacoes)} ${k.solicitacoes === 1 ? "solicitação de comerciante aguarda" : "solicitações de comerciantes aguardam"} a Prefeitura`
             }
           />
-          <Indicador rotulo="Aguardando coleta" valor={k.aguardando} className="col-span-2 lg:col-span-1" />
+          <Indicador
+            rotulo="Aguardando coleta"
+            valor={k.aguardando}
+            detalhe={
+              k.aguardando > 0
+                ? `Em ${numero(k.bairrosAguardando)} ${k.bairrosAguardando === 1 ? "bairro" : "bairros"}`
+                : "Nenhum pedido esperando"
+            }
+            className="col-span-2 lg:col-span-1"
+          />
         </ul>
       </section>
 
@@ -275,10 +308,18 @@ export function Painel() {
                       {numero(b.total)}
                     </span>
                   </div>
-                  <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-mint-wash">
+                  <div
+                    aria-hidden="true"
+                    className="h-2.5 overflow-hidden rounded-full bg-mint-wash"
+                  >
                     <div
                       className="cresce-x h-full rounded-full bg-primary"
-                      style={{ width: `${(b.total / maiorTotal) * 100}%`, "--i": i } as React.CSSProperties}
+                      style={
+                        {
+                          width: `${(b.total / maiorTotal) * 100}%`,
+                          "--i": i,
+                        } as React.CSSProperties
+                      }
                     />
                   </div>
                   <p className="text-sm text-text-muted">
@@ -296,12 +337,36 @@ export function Painel() {
         </div>
       </Secao>
 
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Secao id={`${uid}-grafico`} titulo="Coletas por semana (exemplo)">
           <Card className="flex flex-col gap-4">
-            <p className="text-sm text-text-muted">
-              Série de exemplo, não vem das coletas do app.
-            </p>
+            {variacao && (
+              <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+                <div>
+                  <p className="text-sm text-text-muted">Semana de {variacao.atual.semana}</p>
+                  <p className="flex items-baseline gap-2">
+                    <Contador
+                      valor={variacao.atual.coletas}
+                      className="text-5xl font-extrabold leading-none text-graphite"
+                    />
+                    <span className="text-lg font-semibold text-text-muted">coletas</span>
+                  </p>
+                </div>
+                <div className="flex flex-col items-start gap-1 sm:items-end">
+                  <Chip tom={variacao.diferenca >= 0 ? "ok" : "aviso"} icone="grafico">
+                    {variacao.diferenca > 0 ? "+" : variacao.diferenca < 0 ? "−" : ""}
+                    {numero(Math.abs(variacao.diferenca))}
+                    {variacao.percentual !== null &&
+                      ` (${variacao.percentual > 0 ? "+" : variacao.percentual < 0 ? "−" : ""}${numero(Math.abs(variacao.percentual))}%)`}{" "}
+                    contra a semana de {variacao.anterior.semana}
+                  </Chip>
+                  <p className="text-sm text-text-muted">
+                    Média das últimas 4 semanas: {numero(variacao.media4)}
+                  </p>
+                </div>
+              </div>
+            )}
+            <p className="text-sm text-text-muted">Série de exemplo, não vem das coletas do app.</p>
             <GraficoColetas />
             <details className="group">
               <summary className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-sm font-semibold text-primary-strong focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-tech-blue">
