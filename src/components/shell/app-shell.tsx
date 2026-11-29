@@ -14,8 +14,8 @@ const FOCO =
 // lg os perfis móveis ficam numa coluna de celular. Cada parte da reestruturação
 // amplia a largura do seu perfil aqui.
 const LARGURA: Record<Perfil, string> = {
-  cidadao: "mx-auto max-w-md lg:max-w-2xl",
-  comerciante: "mx-auto max-w-md lg:max-w-2xl",
+  cidadao: "mx-auto max-w-md lg:max-w-5xl",
+  comerciante: "mx-auto max-w-md lg:max-w-5xl",
   catador: "mx-auto max-w-md lg:max-w-2xl",
   prefeitura: "",
 };

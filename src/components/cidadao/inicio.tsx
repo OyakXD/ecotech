@@ -4,9 +4,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
-import { EmptyState } from "@/components/ui/empty-state";
 import { MapaAcompanhamento } from "@/components/mapa/mapa-acompanhamento";
-import { Icon } from "@/components/ui/icon";
+import { Icon, ICONE_DO_MATERIAL } from "@/components/ui/icon";
+import { beneficiosAlcancaveis, proximoBeneficio } from "@/lib/beneficios";
 import { formatarEm, numero } from "@/lib/format";
 import { PERFIS } from "@/lib/nav";
 import { obterEstado, useDispatch, useEstado } from "@/lib/store";
@@ -25,8 +25,7 @@ function pedidosAtivos(estado: Estado, solicitanteId: string): Pedido[] {
   return estado.pedidos
     .filter(
       (p) =>
-        p.solicitanteId === solicitanteId &&
-        (p.status === "aguardando" || p.status === "aceito"),
+        p.solicitanteId === solicitanteId && (p.status === "aguardando" || p.status === "aceito"),
     )
     .reverse();
 }
@@ -74,12 +73,8 @@ export function Inicio({ perfil }: { perfil: PerfilMovel }) {
 
   if (!solicitante) return <SemSolicitante />;
 
-  const saudacao = comercio
-    ? `Olá, ${solicitante.nome}`
-    : `Olá, ${solicitante.nome.split(" ")[0]}`;
-  const materialDestaque = estado.materiais.find(
-    (m) => m.id === estado.destaque.materialId,
-  );
+  const saudacao = comercio ? `Olá, ${solicitante.nome}` : `Olá, ${solicitante.nome.split(" ")[0]}`;
+  const materialDestaque = estado.materiais.find((m) => m.id === estado.destaque.materialId);
   const acrescimo = Math.round((estado.destaque.multiplicador - 1) * 100);
   const ativos = pedidosAtivos(estado, solicitante.id);
   const atividades = estado.extrato
@@ -101,256 +96,257 @@ export function Inicio({ perfil }: { perfil: PerfilMovel }) {
     );
   }
 
+  const proximo = proximoBeneficio(estado.beneficios, solicitante.tipo, solicitante.saldo);
+  const alcancaveis = beneficiosAlcancaveis(estado.beneficios, solicitante.tipo, solicitante.saldo);
+  const situacao =
+    ativos.length === 0
+      ? "Nenhuma coleta em andamento."
+      : ativos.length === 1
+        ? "1 coleta em andamento."
+        : `${ativos.length} coletas em andamento.`;
+
+  const temAtivos = ativos.length > 0;
+  const cta = (
+    <ButtonLink href={`${raiz}/coletar`} variante="primario" grande fullWidth>
+      <Icon nome="folha" />
+      Tenho material para ser reciclado
+    </ButtonLink>
+  );
+  const coletas = (
+    <section aria-labelledby={`${uid}-coletas`} className="flex flex-col gap-4">
+      <h2 id={`${uid}-coletas`} className="text-xl font-semibold text-graphite">
+        Suas coletas
+      </h2>
+      <ul className="flex flex-col gap-4">
+        {ativos.map((ativo) => {
+          const catador = ativo.catadorId
+            ? estado.catadores.find((c) => c.id === ativo.catadorId)
+            : undefined;
+          const atual = ETAPAS.findIndex((e) => e.chave === ativo.status);
+          const rotuloPedido = `Pedido de ${formatarEm(ativo.criadoEm)}`;
+          return (
+            <li key={ativo.id}>
+              <Card className="flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-3">
+                  <h3
+                    id={`${uid}-pedido-${ativo.id}`}
+                    className="text-lg font-semibold text-graphite"
+                  >
+                    {rotuloPedido}
+                  </h3>
+                  {ativo.status === "aguardando" ? (
+                    <Chip tom="aviso" icone="relogio">
+                      Aguardando
+                    </Chip>
+                  ) : (
+                    <Chip tom="ok" icone="caminhao">
+                      Aceito pelo catador
+                    </Chip>
+                  )}
+                </div>
+                <MapaAcompanhamento estado={estado} pedido={ativo} />
+                <ol className="flex flex-col" aria-labelledby={`${uid}-pedido-${ativo.id}`}>
+                  {ETAPAS.map((etapa, i) => {
+                    const estadoEtapa = i < atual ? "feita" : i === atual ? "atual" : "proxima";
+                    const ultima = i === ETAPAS.length - 1;
+                    return (
+                      <li
+                        key={etapa.chave}
+                        aria-current={estadoEtapa === "atual" ? "step" : undefined}
+                        className={`relative flex items-start gap-3 text-base ${ultima ? "" : "pb-5"} ${
+                          estadoEtapa === "proxima"
+                            ? "text-text-muted"
+                            : "font-semibold text-graphite"
+                        }`}
+                      >
+                        {!ultima && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute bottom-0 left-3 top-7 w-0.5 -translate-x-1/2 overflow-hidden rounded-full bg-border-soft"
+                          >
+                            <span
+                              className="linha-tempo__fio block h-full w-full bg-primary-strong"
+                              style={{ transform: `scaleY(${estadoEtapa === "feita" ? 1 : 0})` }}
+                            />
+                          </span>
+                        )}
+                        <span
+                          key={estadoEtapa}
+                          className={`relative inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors duration-300 motion-reduce:transition-none ${
+                            estadoEtapa === "atual" ? "pulso-selo" : ""
+                          } ${
+                            estadoEtapa === "proxima"
+                              ? "border border-border-soft bg-white text-text-muted"
+                              : "bg-primary-strong text-white"
+                          }`}
+                        >
+                          {estadoEtapa === "feita" ? <Icon nome="check" tamanho="sm" /> : i + 1}
+                        </span>
+                        <span className="flex flex-wrap items-baseline gap-x-1">
+                          {etapa.rotulo}
+                          {estadoEtapa === "atual" && (
+                            <span className="text-sm font-normal text-text-muted">(agora)</span>
+                          )}
+                          {etapa.chave === "aceito" && catador && estadoEtapa !== "proxima" && (
+                            <span className="text-sm font-normal text-text-muted">
+                              : {catador.nome}
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <p className="text-sm text-text-muted">
+                  {descreverItens(estado, ativo)}. Retirada: {ativo.janela}.
+                </p>
+                {ativo.status === "aguardando" && (
+                  <Button
+                    variante="secundario"
+                    aria-label={`Cancelar ${rotuloPedido.toLowerCase()}`}
+                    onClick={() => cancelar(ativo)}
+                  >
+                    Cancelar pedido
+                  </Button>
+                )}
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold text-graphite">{saudacao}</h1>
-        <p className="mt-1 text-base text-text-muted">
-          {comercio
-            ? "Avise quando seu comércio tiver material para reciclar e junte pontos."
-            : "Avise quando tiver material para reciclar e junte pontos."}
-        </p>
+        <p className="mt-1 text-base text-text-muted">{situacao}</p>
       </div>
 
-      <CartaoSaldo saldo={solicitante.saldo} comercio={comercio} />
-
-      <ButtonLink
-        href={`${raiz}/coletar`}
-        variante="primario"
-        grande
-        fullWidth
-      >
-        <Icon nome="folha" />
-        Tenho material para ser reciclado
-      </ButtonLink>
-
-      <Card as="section" aria-labelledby={`${uid}-item-semana`} className="flex flex-col gap-2">
-        <h2 id={`${uid}-item-semana`} className="text-xl font-semibold text-graphite">
-          Item da semana
-        </h2>
-        <p>
-          <Chip tom="ok" icone="trofeu">
-            Em destaque
-          </Chip>
-        </p>
-        <p className="text-base text-graphite">
-          Esta semana a Prefeitura valoriza um pouco mais:{" "}
-          <strong className="font-semibold">{nomeNaFrase(materialDestaque)}</strong>
-        </p>
-        <p className="text-sm text-text-muted">
-          {acrescimo > 0
-            ? `Pontos ${numero(acrescimo)}% maiores neste material. A diferença é pequena de propósito: o importante é reciclar, não consumir mais. Valores de exemplo.`
-            : "Sem acréscimo neste material agora. Valores de exemplo."}
-        </p>
-      </Card>
-
-      {solicitante.metas.length > 0 && (
-        <Card as="section" aria-labelledby={`${uid}-metas`} className="flex flex-col gap-4">
-          <h2 id={`${uid}-metas`} className="text-xl font-semibold text-graphite">
-            Suas metas
-          </h2>
-          <ul className="flex flex-col gap-4">
-            {solicitante.metas.map((meta) => (
-              <li key={meta.id}>
-                <MetaLinha meta={meta} />
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {/* Região viva sempre montada: leitores de tela só anunciam texto que
-          entra depois de montada. */}
-      <div role="status" className="sr-only">
-        {aviso?.texto}
-      </div>
-      {aviso && (
-        <p
-          ref={avisoRef}
-          tabIndex={-1}
-          className={`flex scroll-mt-20 items-center gap-2 rounded-lg p-4 text-base font-semibold focus:outline-3 focus:outline-offset-2 focus:outline-tech-blue ${
-            aviso.ok ? "bg-mint-wash text-primary-strong" : "bg-danger/10 text-danger"
-          }`}
-        >
-          <Icon nome={aviso.ok ? "check" : "x"} />
-          {aviso.texto}
-        </p>
-      )}
-
-      {ativos.length > 0 ? (
-        <section aria-labelledby={`${uid}-coletas`} className="flex flex-col gap-4">
-          <h2 id={`${uid}-coletas`} className="text-xl font-semibold text-graphite">
-            Suas coletas
-          </h2>
-          <ul className="flex flex-col gap-4">
-            {ativos.map((ativo) => {
-              const catador = ativo.catadorId
-                ? estado.catadores.find((c) => c.id === ativo.catadorId)
-                : undefined;
-              const atual = ETAPAS.findIndex((e) => e.chave === ativo.status);
-              const rotuloPedido = `Pedido de ${formatarEm(ativo.criadoEm)}`;
-              return (
-                <li key={ativo.id}>
-                  <Card className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <h3
-                        id={`${uid}-pedido-${ativo.id}`}
-                        className="text-lg font-semibold text-graphite"
-                      >
-                        {rotuloPedido}
-                      </h3>
-                      {ativo.status === "aguardando" ? (
-                        <Chip tom="aviso" icone="relogio">
-                          Aguardando
-                        </Chip>
-                      ) : (
-                        <Chip tom="ok" icone="caminhao">
-                          Aceito pelo catador
-                        </Chip>
-                      )}
-                    </div>
-                    <MapaAcompanhamento estado={estado} pedido={ativo} />
-                    <ol
-                      className="flex flex-col"
-                      aria-labelledby={`${uid}-pedido-${ativo.id}`}
-                    >
-                      {ETAPAS.map((etapa, i) => {
-                        const estadoEtapa =
-                          i < atual ? "feita" : i === atual ? "atual" : "proxima";
-                        const ultima = i === ETAPAS.length - 1;
-                        return (
-                          <li
-                            key={etapa.chave}
-                            aria-current={estadoEtapa === "atual" ? "step" : undefined}
-                            className={`relative flex items-start gap-3 text-base ${ultima ? "" : "pb-5"} ${
-                              estadoEtapa === "proxima"
-                                ? "text-text-muted"
-                                : "font-semibold text-graphite"
-                            }`}
-                          >
-                            {!ultima && (
-                              <span
-                                aria-hidden="true"
-                                className="absolute bottom-0 left-3 top-7 w-0.5 -translate-x-1/2 overflow-hidden rounded-full bg-border-soft"
-                              >
-                                <span
-                                  className="linha-tempo__fio block h-full w-full bg-primary-strong"
-                                  style={{ transform: `scaleY(${estadoEtapa === "feita" ? 1 : 0})` }}
-                                />
-                              </span>
-                            )}
-                            <span
-                              key={estadoEtapa}
-                              className={`relative inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors duration-300 motion-reduce:transition-none ${
-                                estadoEtapa === "atual" ? "pulso-selo" : ""
-                              } ${
-                                estadoEtapa === "proxima"
-                                  ? "border border-border-soft bg-white text-text-muted"
-                                  : "bg-primary-strong text-white"
-                              }`}
-                            >
-                              {estadoEtapa === "feita" ? (
-                                <Icon nome="check" tamanho="sm" />
-                              ) : (
-                                i + 1
-                              )}
-                            </span>
-                            <span className="flex flex-wrap items-baseline gap-x-1">
-                              {etapa.rotulo}
-                              {estadoEtapa === "atual" && (
-                                <span className="text-sm font-normal text-text-muted">
-                                  (agora)
-                                </span>
-                              )}
-                              {etapa.chave === "aceito" &&
-                                catador &&
-                                estadoEtapa !== "proxima" && (
-                                  <span className="text-sm font-normal text-text-muted">
-                                    : {catador.nome}
-                                  </span>
-                                )}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                    <p className="text-sm text-text-muted">
-                      {descreverItens(estado, ativo)}. Retirada: {ativo.janela}.
-                    </p>
-                    {ativo.status === "aguardando" && (
-                      <Button
-                        variante="secundario"
-                        aria-label={`Cancelar ${rotuloPedido.toLowerCase()}`}
-                        onClick={() => cancelar(ativo)}
-                      >
-                        Cancelar pedido
-                      </Button>
-                    )}
-                  </Card>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : (
-        <Card>
-          <EmptyState
-            icone="caminhao"
-            titulo="Nenhuma coleta em andamento"
-            texto={
-              comercio
-                ? "Quando seu comércio tiver material, marque aqui e acompanhe a coleta."
-                : "Quando você marcar material, o pedido aparece aqui para você acompanhar."
-            }
-            acao={
-              <ButtonLink href={`${raiz}/coletar`} variante="secundario">
-                Marcar material
-              </ButtonLink>
-            }
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-6">
+          <CartaoSaldo
+            saldo={solicitante.saldo}
+            comercio={comercio}
+            proximo={proximo}
+            alcancaveis={alcancaveis}
+            hrefRecompensas={comercio ? `${raiz}/beneficios` : `${raiz}/recompensas`}
           />
-        </Card>
-      )}
 
-      <Card as="section" aria-labelledby={`${uid}-atividades`} className="flex flex-col gap-3">
-        <h2 id={`${uid}-atividades`} className="text-xl font-semibold text-graphite">
-          Últimas atividades
-        </h2>
-        {atividades.length === 0 ? (
-          <p className="text-base text-text-muted">
-            Suas coletas e resgates vão aparecer aqui.
-          </p>
-        ) : (
-          <ul className="divide-y divide-border-soft">
-            {atividades.map((l) => (
-              <li
-                key={l.id}
-                className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+          {!temAtivos && cta}
+
+          {/* Região viva sempre montada: leitores de tela só anunciam texto que
+              entra depois de montada. */}
+          <div role="status" className="sr-only">
+            {aviso?.texto}
+          </div>
+          {aviso && (
+            <p
+              ref={avisoRef}
+              tabIndex={-1}
+              className={`flex scroll-mt-20 items-center gap-2 rounded-lg p-4 text-base font-semibold focus:outline-3 focus:outline-offset-2 focus:outline-tech-blue ${
+                aviso.ok ? "bg-mint-wash text-primary-strong" : "bg-danger/10 text-danger"
+              }`}
+            >
+              <Icon nome={aviso.ok ? "check" : "x"} />
+              {aviso.texto}
+            </p>
+          )}
+
+          {temAtivos && coletas}
+          {temAtivos && cta}
+        </div>
+
+        <div className="divide-y divide-border-soft rounded-lg border border-border-soft bg-white shadow-card">
+          <section aria-labelledby={`${uid}-item-semana`} className="flex flex-col gap-3 p-6">
+            <h2 id={`${uid}-item-semana`} className="text-xl font-semibold text-graphite">
+              Item da semana
+            </h2>
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="grid size-14 shrink-0 place-items-center bg-mint-wash text-primary-strong [clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_25%)]"
               >
-                <div className="min-w-0">
-                  <p className="text-base text-graphite">{l.descricao}</p>
-                  <p className="text-sm text-text-muted">{formatarEm(l.em)}</p>
-                </div>
-                <p
-                  className={`shrink-0 text-base font-semibold tabular-nums ${
-                    l.pontos >= 0 ? "text-primary-strong" : "text-graphite"
-                  }`}
-                >
-                  {l.pontos >= 0 ? "+" : "−"}
-                  {numero(Math.abs(l.pontos))} pts
+                <Icon nome={ICONE_DO_MATERIAL[estado.destaque.materialId]} tamanho="lg" />
+              </span>
+              <div className="flex min-w-0 flex-col items-start gap-1">
+                <p className="text-base font-semibold text-graphite">
+                  {nomeNaFrase(materialDestaque)}
                 </p>
-              </li>
-            ))}
-          </ul>
-        )}
-        <ButtonLink
-          href={comercio ? `${raiz}/beneficios` : `${raiz}/recompensas`}
-          variante="terciario"
-          className="self-start"
-        >
-          {comercio ? "Ver benefícios" : "Ver recompensas"}
-          <Icon nome="seta" />
-        </ButtonLink>
-      </Card>
+                {acrescimo > 0 ? (
+                  <Chip tom="ok" icone="trofeu">
+                    +{numero(acrescimo)}% de pontos
+                  </Chip>
+                ) : (
+                  <span className="text-sm text-text-muted">Sem acréscimo agora</span>
+                )}
+              </div>
+            </div>
+            <p className="text-sm text-text-muted">
+              A Prefeitura valoriza um pouco mais este material esta semana. A diferença é pequena
+              de propósito: o importante é reciclar, não consumir mais. Valores de exemplo.
+            </p>
+          </section>
+
+          {solicitante.metas.length > 0 && (
+            <section aria-labelledby={`${uid}-metas`} className="flex flex-col gap-4 p-6">
+              <h2 id={`${uid}-metas`} className="text-xl font-semibold text-graphite">
+                Suas metas
+              </h2>
+              <ul className="flex flex-col gap-4">
+                {solicitante.metas.map((meta) => (
+                  <li key={meta.id}>
+                    <MetaLinha meta={meta} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section aria-labelledby={`${uid}-atividades`} className="flex flex-col gap-3 p-6">
+            <h2 id={`${uid}-atividades`} className="text-xl font-semibold text-graphite">
+              Últimas atividades
+            </h2>
+            {atividades.length === 0 ? (
+              <p className="text-base text-text-muted">
+                Suas coletas e resgates vão aparecer aqui.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border-soft">
+                {atividades.map((l) => (
+                  <li key={l.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                    <Icon
+                      nome={l.pontos >= 0 ? "folha" : "presente"}
+                      className="mt-0.5 shrink-0 text-primary-strong"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-base text-graphite">{l.descricao}</p>
+                      <p className="text-sm text-text-muted">{formatarEm(l.em)}</p>
+                    </div>
+                    <p
+                      className={`shrink-0 text-base font-semibold tabular-nums ${
+                        l.pontos >= 0 ? "text-primary-strong" : "text-graphite"
+                      }`}
+                    >
+                      {l.pontos >= 0 ? "+" : "−"}
+                      {numero(Math.abs(l.pontos))} pts
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ButtonLink
+              href={comercio ? `${raiz}/beneficios` : `${raiz}/recompensas`}
+              variante="terciario"
+              className="self-start"
+            >
+              {comercio ? "Ver benefícios" : "Ver recompensas"}
+              <Icon nome="seta" />
+            </ButtonLink>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
@@ -378,10 +374,7 @@ function MetaLinha({ meta }: { meta: Meta }) {
         aria-valuetext={`${feito} de ${meta.alvo}`}
         className="h-2.5 overflow-hidden rounded-full bg-mint-wash"
       >
-        <div
-          className="barra-cresce h-full rounded-full bg-primary"
-          style={{ width: `${pct}%` }}
-        />
+        <div className="barra-cresce h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
       </div>
       <p className="text-sm text-text-muted">
         {meta.concluida ? (

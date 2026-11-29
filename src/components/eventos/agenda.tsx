@@ -14,7 +14,7 @@ export function Agenda() {
   const eventos = estado.eventos.slice().sort((a, b) => a.data.localeCompare(b.data));
 
   return (
-    <div className="flex w-full max-w-3xl flex-col gap-6">
+    <div className="flex w-full max-w-3xl flex-col gap-6 lg:mx-auto">
       <div>
         <h1 className="text-2xl font-bold text-graphite">Agenda da cidade</h1>
         <p className="mt-1 text-base text-text-muted">

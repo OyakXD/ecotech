@@ -174,7 +174,7 @@ export function Recompensas({ perfil }: { perfil: PerfilMovel }) {
               ? "Benefícios, vagas e pontos de exemplo."
               : "Benefícios e pontos de exemplo."}
           </p>
-          <ul className="grid gap-4 sm:grid-cols-2">
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {beneficios.map((b, indice) => {
               const falta = b.custo - solicitante.saldo;
               const esgotado = b.estoque <= 0;
