@@ -26,7 +26,7 @@ function pedido(over: Partial<Pedido> = {}): Pedido {
 
 function base(): Estado {
   return {
-    versao: 3,
+    versao: 4,
     destaque: { materialId: "pet", multiplicador: 1.25 },
     materiais: [
       { id: "pet", nome: "PET", unidade: "kg", pontosBase: 8 },
@@ -71,6 +71,7 @@ function base(): Estado {
     resgates: [],
     extrato: [],
     eventos: [],
+    indicacoes: [],
   };
 }
 

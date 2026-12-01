@@ -181,14 +181,15 @@ test("resgates do seed ligam benefício e solicitante do mesmo público", () => 
   }
 });
 
-test("o seed é um estado da versão 3 e passa por parseEstado", () => {
-  assert.equal(e.versao, 3);
+test("o seed é um estado da versão 4 e passa por parseEstado", () => {
+  assert.equal(e.versao, 4);
   assert.deepEqual(Object.keys(e).sort(), [
     "beneficios",
     "catadores",
     "destaque",
     "eventos",
     "extrato",
+    "indicacoes",
     "materiais",
     "pedidos",
     "resgates",

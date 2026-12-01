@@ -1,3 +1,10 @@
+import {
+  BONUS_INDICACAO,
+  TETO_INDICACOES,
+  chaveDeCadastro,
+  resumoDeIndicacoes,
+  solicitanteDoCodigo,
+} from "./indicacao.ts";
 import { normalizarPreferencias, preferenciasDoCatador, vagasRestantes } from "./catador.ts";
 import {
   MOTIVOS_FALHA,
@@ -350,6 +357,49 @@ export function reduzir(estado: Estado, acao: Acao): Estado {
       };
     }
 
+    case "indicar": {
+      const dono = solicitanteDoCodigo(estado.solicitantes, acao.codigo);
+      const nome = acao.nome.trim();
+      const bairro = acao.bairro.trim();
+      if (!dono || !nome || !bairro || estado.indicacoes.some((i) => i.id === acao.id)) {
+        return estado;
+      }
+      const chave = chaveDeCadastro(nome, bairro);
+      if (
+        chaveDeCadastro(nome, "") === chaveDeCadastro(dono.nome, "") ||
+        estado.indicacoes.some(
+          (i) => i.porId === dono.id && chaveDeCadastro(i.nome, i.bairro) === chave,
+        )
+      ) {
+        return estado;
+      }
+      const pontua =
+        resumoDeIndicacoes(estado.indicacoes, dono.id).pontuaram < TETO_INDICACOES;
+      const pontos = pontua ? BONUS_INDICACAO : 0;
+      return {
+        ...estado,
+        indicacoes: [
+          ...estado.indicacoes,
+          { id: acao.id, porId: dono.id, nome, bairro, pontos, em: acao.em },
+        ],
+        solicitantes: pontua
+          ? estado.solicitantes.map((s) => (s.id === dono.id ? { ...s, saldo: s.saldo + pontos } : s))
+          : estado.solicitantes,
+        extrato: pontua
+          ? [
+              ...estado.extrato,
+              {
+                id: acao.id,
+                solicitanteId: dono.id,
+                descricao: `Indicação: ${nome}`,
+                pontos,
+                em: acao.em,
+              },
+            ]
+          : estado.extrato,
+      };
+    }
+
     case "dispensar-ocorrencias": {
       const pedido = estado.pedidos.find((p) => p.id === acao.id);
       if (!pedido?.ocorrencias?.some((o) => o.vista !== true)) return estado;
@@ -374,6 +424,7 @@ const COLECOES = [
   "resgates",
   "extrato",
   "eventos",
+  "indicacoes",
 ] as const;
 
 // Validação rasa: versão, destaque (tipos dos dois campos), presença das
@@ -399,7 +450,7 @@ export function parseEstado(raw: string | null): Estado | null {
     return null;
   }
   const obj = dados as Record<string, unknown>;
-  if (obj.versao !== 3) return null;
+  if (obj.versao !== 4) return null;
   const destaque = obj.destaque as Record<string, unknown> | null;
   if (typeof destaque !== "object" || destaque === null) return null;
   if (

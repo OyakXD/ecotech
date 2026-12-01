@@ -164,6 +164,17 @@ export type Lancamento = {
   em: string;
 };
 
+// Cadastro feito pelo link de convite de alguém. `pontos` é o que o cadastro
+// rendeu a quem convidou (0 acima do teto).
+export type Indicacao = {
+  id: string;
+  porId: string;
+  nome: string;
+  bairro: string;
+  pontos: number;
+  em: string;
+};
+
 export type Evento = {
   id: string;
   titulo: string;
@@ -175,7 +186,7 @@ export type Evento = {
 export type Destaque = { materialId: MaterialId; multiplicador: number };
 
 export type Estado = {
-  versao: 3;
+  versao: 4;
   destaque: Destaque;
   materiais: Material[];
   solicitantes: Solicitante[];
@@ -185,6 +196,7 @@ export type Estado = {
   resgates: Resgate[];
   extrato: Lancamento[];
   eventos: Evento[];
+  indicacoes: Indicacao[];
 };
 
 // Ids, horários e códigos vêm prontos na ação: o reducer é puro.
@@ -222,7 +234,9 @@ export type Acao =
   | { type: "ajustar-preferencias"; catadorId: string; preferencias: PreferenciasCatador }
   // O solicitante desistiu com a parada já aceita (usado pelo modo de teste).
   | { type: "cancelar-em-rota"; id: string; em: string }
-  | { type: "dispensar-ocorrencias"; id: string };
+  | { type: "dispensar-ocorrencias"; id: string }
+  // Cadastro de um convidado pelo link de convite (`codigo` identifica quem convidou).
+  | { type: "indicar"; id: string; codigo: string; nome: string; bairro: string; em: string };
 
 // Trechos de rota pelas ruas, pré-calculados (scripts/geo/build-rotas.mjs).
 // `pontos` liga o id de cada ponto de exemplo às suas coordenadas; `trechos` é
