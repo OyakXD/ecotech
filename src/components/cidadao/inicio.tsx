@@ -12,6 +12,7 @@ import { formatarEm, numero } from "@/lib/format";
 import { PERFIS } from "@/lib/nav";
 import { obterEstado, useDispatch, useEstado } from "@/lib/store";
 import type { Estado, Material, Meta, Pedido } from "@/lib/types";
+import { ConviteAmigos } from "./convite-amigos";
 import {
   CartaoSaldo,
   descreverItens,
@@ -358,6 +359,8 @@ export function Inicio({ perfil }: { perfil: PerfilMovel }) {
               <Icon nome="seta" />
             </ButtonLink>
           </section>
+
+          <ConviteAmigos solicitante={solicitante} indicacoes={estado.indicacoes} />
         </div>
       </div>
     </div>
