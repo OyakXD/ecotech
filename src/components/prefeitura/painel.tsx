@@ -43,6 +43,8 @@ function indicadores(estado: Estado) {
     cupons: estado.resgates.filter((r) => r.status === "emitido").length,
     solicitacoes: estado.resgates.filter((r) => r.status === "solicitado").length,
     aguardando: estado.pedidos.filter((p) => p.status === "aguardando").length,
+    cadastros: estado.indicacoes.length,
+    pontosIndicacao: estado.indicacoes.reduce((soma, i) => soma + i.pontos, 0),
     // Pedidos que valem para o comparativo: os cancelados ficam de fora.
     pedidos: estado.pedidos.filter((p) => p.status !== "cancelado").length,
     bairrosAguardando: new Set(
@@ -259,7 +261,7 @@ export function Painel() {
         <h2 id={`${uid}-indicadores`} className="sr-only">
           Indicadores
         </h2>
-        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border-soft bg-border-soft shadow-card lg:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border-soft bg-border-soft shadow-card lg:grid-cols-6">
           <Indicador
             rotulo="Coletas concluídas"
             valor={k.coletas}
@@ -297,7 +299,15 @@ export function Painel() {
                 ? `Em ${numero(k.bairrosAguardando)} ${k.bairrosAguardando === 1 ? "bairro" : "bairros"}`
                 : "Nenhum pedido esperando"
             }
-            className="col-span-2 lg:col-span-1"
+          />
+          <Indicador
+            rotulo="Cadastros por indicação"
+            valor={k.cadastros}
+            detalhe={
+              k.cadastros === 0
+                ? "Nenhum cadastro por indicação ainda"
+                : `${numero(k.pontosIndicacao)} pts distribuídos em convites`
+            }
           />
         </ul>
       </section>

@@ -69,6 +69,7 @@ const METAS_PADRAO = () => [
   },
 ];
 
+// Versão 4: `indicacoes` (cadastros pelo link de convite), vazio no seed.
 // Modelo (versão 2): o catálogo de benefícios tem dois públicos. O cidadão troca
 // pontos por recompensas de estabelecimentos fictícios (resgate "emitido"); o
 // comerciante solicita benefícios da prefeitura (resgate "solicitado", que a
@@ -79,7 +80,7 @@ const METAS_PADRAO = () => [
 //   diários; Mercadinho: 3 coletas, sem metas; Carlos: sem histórico, saldo 0);
 // - ids únicos; pontos dentro da área urbana (AREA_URBANA) e iguais a pontos reais de pontos-geo.json.
 export const ESTADO_INICIAL: Estado = {
-  versao: 3,
+  versao: 4,
   destaque: { materialId: "pet", multiplicador: 1.25 },
   materiais: [
     { id: "pet", nome: "PET", unidade: "kg", pontosBase: 8 },
@@ -549,4 +550,5 @@ export const ESTADO_INICIAL: Estado = {
       descricao: "Ponto de entrega de celulares, carregadores e fones sem uso, das 8h às 12h.",
     },
   ],
+  indicacoes: [],
 };
