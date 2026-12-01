@@ -185,6 +185,7 @@ test("parseEstado aceita a versão 4 e recusa a 3 e a ausência de indicacoes", 
   const e = base();
   assert.deepEqual(parseEstado(JSON.stringify(e)), e);
   assert.equal(parseEstado(JSON.stringify({ ...e, versao: 3 })), null);
-  const { indicacoes: _fora, ...semIndicacoes } = e;
+  const semIndicacoes: Partial<Estado> = { ...e };
+  delete semIndicacoes.indicacoes;
   assert.equal(parseEstado(JSON.stringify(semIndicacoes)), null);
 });
